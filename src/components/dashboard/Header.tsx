@@ -12,7 +12,7 @@ import { isActiveProcessState } from '../../simulation/StateMachine';
 import { useSimulationStore } from '../../store/simulationStore';
 import { SystemState } from '../../types/simulation';
 import { formatSimTime } from '../../utils/calculations';
-import { STATE_LABELS_AZ } from '../../utils/i18nAz';
+import { UI_TEXT } from '../../utils/i18n';
 
 interface HeaderProps {
   onOpenGuide: () => void;
@@ -44,6 +44,10 @@ export const Header: React.FC<HeaderProps> = ({
   const toggleSound = useSimulationStore((s) => s.toggleSound);
   const tourActive = useSimulationStore((s) => s.tourActive);
   const setTourActive = useSimulationStore((s) => s.setTourActive);
+  const language = useSimulationStore((s) => s.language);
+  const setLanguage = useSimulationStore((s) => s.setLanguage);
+
+  const t = UI_TEXT[language];
 
   const activeFaults = snapshot.faultRecords.filter((f) => f.active);
   const criticalCount = activeFaults.filter((f) => f.severity === 'CRITICAL').length;
@@ -64,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="px-3 flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">Mode</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">{t.modeLabel}</span>
           <span className="font-mono text-[11px] font-semibold text-[#E0E6EB]">
             AUTO / {snapshot.config.operationMode === 'PARALLEL' ? 'PAR-3X' : 'SEQ-1X'}
           </span>
@@ -72,13 +76,13 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Controller Simulation Status */}
         <div className="px-3 flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">PLC</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">{t.plcLabel}</span>
           <span
             className={`px-2 py-0.5 border font-mono text-[11px] font-semibold ${getStatusCellStyle(
               snapshot.state
             )}`}
           >
-            {STATE_LABELS_AZ[snapshot.state]}
+            {t.states[snapshot.state]}
           </span>
         </div>
       </div>
@@ -86,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Center: System Clock & Production Status */}
       <div className="hidden lg:flex items-stretch divide-x divide-[#394550] border-x border-[#394550]">
         <div className="px-3 flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">Clock</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">{t.clockLabel}</span>
           <span className="font-mono text-xs text-[#E0E6EB] tabular-nums">
             {formatSimTime(snapshot.timers.totalSimTime)}
           </span>
@@ -97,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div className="px-3 flex items-center gap-2 font-mono text-[11px] tabular-nums">
           <span className="text-[10px] font-sans uppercase tracking-wider text-[#9AA7B2]">
-            Prod
+            {t.prodLabel}
           </span>
           <span className="text-[#E0E6EB]">
             {snapshot.stats.batchCompleted}/{snapshot.config.targetPartCount}
@@ -108,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="px-3 flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">Recipe</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">{t.recipeLabel}</span>
           <span className="text-[11px] text-[#E0E6EB] max-w-[130px] truncate">
             {snapshot.config.activeRecipeName}
           </span>
@@ -132,12 +136,36 @@ export const Header: React.FC<HeaderProps> = ({
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           <span>
             {criticalCount > 0
-              ? `ALARM: ${criticalCount} CRIT`
+              ? `${t.alarmCrit}: ${criticalCount} CRIT`
               : warningCount > 0
-                ? `ALARM: ${warningCount} WARN`
-                : 'ALARMS: 0'}
+                ? `${t.alarmCrit}: ${warningCount} WARN`
+                : t.alarmsZero}
           </span>
         </button>
+
+        {/* AZ / EN Language Toggle */}
+        <div className="flex items-stretch bg-[#1C232A]">
+          <button
+            onClick={() => setLanguage('az')}
+            className={`px-2 text-[10px] font-mono font-bold transition-colors ${
+              language === 'az'
+                ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                : 'text-[#9AA7B2] hover:text-[#E0E6EB]'
+            }`}
+          >
+            AZ
+          </button>
+          <button
+            onClick={() => setLanguage('en')}
+            className={`px-2 text-[10px] font-mono font-bold border-l border-[#394550] transition-colors ${
+              language === 'en'
+                ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                : 'text-[#9AA7B2] hover:text-[#E0E6EB]'
+            }`}
+          >
+            EN
+          </button>
+        </div>
 
         <button
           onClick={toggleSound}
@@ -161,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
           }`}
         >
           <Play className="w-3 h-3" />
-          <span className="hidden xl:inline">{tourActive ? 'Stop Tour' : 'Tour'}</span>
+          <span className="hidden xl:inline">{tourActive ? t.tourStop : t.tourStart}</span>
         </button>
 
         <button
@@ -178,11 +206,11 @@ export const Header: React.FC<HeaderProps> = ({
 
         <button
           onClick={onOpenGuide}
-          title="SmartClean 3D — Operator Information"
+          title={t.modalTitle}
           className="px-3 flex items-center gap-1.5 text-[11px] font-medium bg-[#222A32] text-[#E0E6EB] hover:bg-[#262F38] transition-colors"
         >
           <HelpCircle className="w-3.5 h-3.5 text-[#559CD6]" />
-          <span>Help</span>
+          <span>{t.help}</span>
         </button>
       </div>
     </header>

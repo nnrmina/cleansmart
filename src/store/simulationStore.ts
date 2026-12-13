@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { SimulationEngine } from '../simulation/SimulationEngine';
 import {
   CameraPreset,
+  ChamberKey,
   FaultType,
   MaintenanceEquipmentId,
   ProcessConfig,
@@ -38,6 +39,7 @@ interface SimulationStore {
   showSensorBeams: boolean;
   soundEnabled: boolean;
   tourActive: boolean;
+  language: 'az' | 'en';
 
   // Engine actions
   tick: (dtSeconds: number) => void;
@@ -66,6 +68,9 @@ interface SimulationStore {
   resetAllSensorHealth: () => void;
   recordMaintenance: (equipmentId: MaintenanceEquipmentId) => void;
   clearProductionHistory: () => void;
+  toggleChamberDoor: (chamber: ChamberKey) => void;
+  closeAllDoors: () => void;
+  triggerQcRejectTest: () => void;
 
   // UI / Camera actions
   setCameraPreset: (preset: CameraPreset) => void;
@@ -76,6 +81,7 @@ interface SimulationStore {
   setSoundEnabled: (enabled: boolean) => void;
   toggleSound: () => void;
   setTourActive: (active: boolean) => void;
+  setLanguage: (lang: 'az' | 'en') => void;
 }
 
 const singletonEngine = new SimulationEngine(undefined, { storage: getBrowserStorage() });
@@ -91,6 +97,14 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   showSensorBeams: true,
   soundEnabled: false,
   tourActive: false,
+  language: (() => {
+    try {
+      const saved = typeof window !== 'undefined' ? window.localStorage?.getItem('smartclean3d_lang') : null;
+      return saved === 'en' ? 'en' : 'az';
+    } catch {
+      return 'az';
+    }
+  })(),
 
   tick: (dtSeconds: number) => {
     const engine = get().engine;
@@ -230,6 +244,24 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
     set({ snapshot: engine.getSnapshot() });
   },
 
+  toggleChamberDoor: (chamber) => {
+    const engine = get().engine;
+    engine.toggleChamberDoor(chamber);
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  closeAllDoors: () => {
+    const engine = get().engine;
+    engine.closeAllDoors();
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  triggerQcRejectTest: () => {
+    const engine = get().engine;
+    engine.setForceNextQcReject(true);
+    set({ snapshot: engine.getSnapshot() });
+  },
+
   setCameraPreset: (preset: CameraPreset) =>
     set((s) => ({ cameraPreset: preset, cameraResetNonce: s.cameraResetNonce + 1 })),
   setSelectedEquipment: (eq) => set({ selectedEquipment: eq }),
@@ -239,4 +271,14 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
   toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
   setTourActive: (active) => set({ tourActive: active }),
+  setLanguage: (lang) => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('smartclean3d_lang', lang);
+      }
+    } catch {
+      // ignore
+    }
+    set({ language: lang });
+  },
 }));

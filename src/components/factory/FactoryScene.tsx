@@ -3,9 +3,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { Camera, Eye, EyeOff, Info, X } from 'lucide-react';
+import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Info, X } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { CameraPreset } from '../../types/simulation';
+import { UI_TEXT } from '../../utils/i18n';
 import { Conveyor } from './Conveyor';
 import { DryingChamber } from './DryingChamber';
 import { FactoryInfrastructure } from './FactoryInfrastructure';
@@ -85,6 +86,12 @@ export const FactoryScene: React.FC = () => {
   const hoveredEquipment = useSimulationStore((s) => s.hoveredEquipment);
   const showSensorBeams = useSimulationStore((s) => s.showSensorBeams);
   const toggleSensorBeams = useSimulationStore((s) => s.toggleSensorBeams);
+  const doorsOpen = useSimulationStore((s) => s.snapshot.doorsOpen);
+  const toggleChamberDoor = useSimulationStore((s) => s.toggleChamberDoor);
+  const closeAllDoors = useSimulationStore((s) => s.closeAllDoors);
+  const language = useSimulationStore((s) => s.language);
+  const t = UI_TEXT[language];
+  const anyDoorOpen = doorsOpen.washing || doorsOpen.rinsing || doorsOpen.drying;
 
   return (
     <div className="relative w-full h-full bg-[#171C22] overflow-hidden select-none">
@@ -181,7 +188,7 @@ export const FactoryScene: React.FC = () => {
                   : 'text-[#9AA7B2] hover:bg-[#262F38] hover:text-[#E0E6EB]'
               }`}
             >
-              {CAMERA_PRESETS[key].label}
+              {t.cameras[key]}
             </button>
           );
         })}
@@ -195,14 +202,26 @@ export const FactoryScene: React.FC = () => {
           }`}
         >
           {showSensorBeams ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-          <span>Beams</span>
+          <span>{t.beamsLabel}</span>
+        </button>
+        <button
+          onClick={() => (anyDoorOpen ? closeAllDoors() : toggleChamberDoor('washing'))}
+          title="Toggle chamber safety inspection doors"
+          className={`flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors ${
+            anyDoorOpen
+              ? 'bg-[#361E20] text-[#E87A7A]'
+              : 'text-[#9AA7B2] hover:bg-[#262F38] hover:text-[#E0E6EB]'
+          }`}
+        >
+          {anyDoorOpen ? <DoorOpen className="w-3 h-3" /> : <DoorClosed className="w-3 h-3" />}
+          <span>{t.doorsLabel}</span>
         </button>
       </div>
 
       {/* Hover Status Readout */}
       {hoveredEquipment && (
         <div className="absolute bottom-2.5 left-2.5 pointer-events-none bg-[#222A32] border border-[#394550] text-[#E0E6EB] text-[11px] font-mono px-2.5 py-1">
-          {hoveredEquipment} <span className="text-[#9AA7B2]">[Click to inspect]</span>
+          {hoveredEquipment} <span className="text-[#9AA7B2]">{t.clickInspect}</span>
         </div>
       )}
 

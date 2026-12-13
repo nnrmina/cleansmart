@@ -17,24 +17,37 @@ import { TimerPanel } from './components/dashboard/TimerPanel';
 import { TrendsPanel } from './components/dashboard/TrendsPanel';
 import { ValidationPanel } from './components/dashboard/ValidationPanel';
 import { FactoryScene } from './components/factory/FactoryScene';
+import { isActiveProcessState } from './simulation/StateMachine';
 import { ActiveTab, useSimulationStore } from './store/simulationStore';
+import { CameraPreset } from './types/simulation';
+import { UI_TEXT } from './utils/i18n';
 import { soundEngine } from './utils/soundEngine';
 
 const OPERATOR_ACK_KEY = 'smartclean3d_operator_info_ack_v1';
 
-const BOTTOM_TABS: Array<{ id: ActiveTab; label: string }> = [
-  { id: 'timeline', label: 'Process Overview' },
-  { id: 'trends', label: 'Live Trends' },
-  { id: 'pid', label: 'P&ID' },
-  { id: 'recipes', label: 'Recipes' },
-  { id: 'diagnostics', label: 'Sensor Diagnostics' },
-  { id: 'maintenance', label: 'Maintenance' },
-  { id: 'history', label: 'History' },
-  { id: 'analytics', label: 'Analytics' },
-  { id: 'faults', label: 'Fault Diagnostics' },
-  { id: 'logs', label: 'Event Log' },
-  { id: 'validation', label: 'Tests (20)' },
+const BOTTOM_TAB_IDS: ActiveTab[] = [
+  'timeline',
+  'trends',
+  'pid',
+  'recipes',
+  'diagnostics',
+  'maintenance',
+  'history',
+  'analytics',
+  'faults',
+  'logs',
+  'validation',
 ];
+
+const CAMERA_SHORTCUT_MAP: Record<string, CameraPreset> = {
+  '1': 'default',
+  '2': 'washing',
+  '3': 'rinsing',
+  '4': 'drying',
+  '5': 'top',
+  '6': 'front',
+  '7': 'side',
+};
 
 function isOperatorInfoAcknowledged(): boolean {
   try {
@@ -60,6 +73,8 @@ export const App: React.FC = () => {
   const start = useSimulationStore((s) => s.start);
   const soundEnabled = useSimulationStore((s) => s.soundEnabled);
   const snapshot = useSimulationStore((s) => s.snapshot);
+  const language = useSimulationStore((s) => s.language);
+  const t = UI_TEXT[language];
   const activeFaultCount = snapshot.faultRecords.filter((f) => f.active).length;
 
   // Show Operator Information once on first visit; never auto-interrupt after acknowledgement
@@ -95,6 +110,43 @@ export const App: React.FC = () => {
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
   }, []);
+
+  // Keyboard shortcuts for live engineering demonstration: Space (Start/Pause/Resume), Esc (E-Stop), 1-7 (Cameras)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const store = useSimulationStore.getState();
+        const st = store.snapshot.state;
+        if (st === 'PAUSED') store.resume();
+        else if (isActiveProcessState(st)) store.pause();
+        else if (st === 'IDLE' || st === 'COMPLETED') store.start();
+      } else if (e.key === 'Escape') {
+        if (showGuide) {
+          acknowledgeOperatorInfo();
+          setShowGuide(false);
+        } else {
+          useSimulationStore.getState().triggerEmergencyStop();
+        }
+      } else if (CAMERA_SHORTCUT_MAP[e.key]) {
+        useSimulationStore.getState().setCameraPreset(CAMERA_SHORTCUT_MAP[e.key]);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showGuide]);
 
   const handleCloseGuide = () => {
     acknowledgeOperatorInfo();
@@ -137,13 +189,13 @@ export const App: React.FC = () => {
       >
         <div className="h-8 flex items-stretch justify-between bg-[#1C232A] border-b border-[#394550] shrink-0">
           <div className="flex items-stretch overflow-x-auto divide-x divide-[#394550]">
-            {BOTTOM_TABS.map((tab) => {
-              const isActive = activeBottomTab === tab.id;
+            {BOTTOM_TAB_IDS.map((tabId) => {
+              const isActive = activeBottomTab === tabId;
               return (
                 <button
-                  key={tab.id}
+                  key={tabId}
                   onClick={() => {
-                    setActiveBottomTab(tab.id);
+                    setActiveBottomTab(tabId);
                     if (!bottomExpanded) setBottomExpanded(true);
                   }}
                   className={`px-3 text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
@@ -152,8 +204,8 @@ export const App: React.FC = () => {
                       : 'bg-[#1C232A] text-[#9AA7B2] hover:bg-[#222A32] hover:text-[#E0E6EB]'
                   }`}
                 >
-                  <span>{tab.label}</span>
-                  {tab.id === 'faults' && activeFaultCount > 0 && (
+                  <span>{t.tabs[tabId]}</span>
+                  {tabId === 'faults' && activeFaultCount > 0 && (
                     <span className="px-1 py-0 font-mono text-[9px] bg-[#5A1E22] border border-[#C94444] text-white">
                       {activeFaultCount}
                     </span>
@@ -171,12 +223,12 @@ export const App: React.FC = () => {
             {bottomExpanded ? (
               <>
                 <ChevronDown className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">HIDE</span>
+                <span className="hidden sm:inline">{t.hideWorkbench}</span>
               </>
             ) : (
               <>
                 <ChevronUp className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">SHOW</span>
+                <span className="hidden sm:inline">{t.showWorkbench}</span>
               </>
             )}
           </button>

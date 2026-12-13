@@ -25,6 +25,8 @@ export const FaultPanel: React.FC = () => {
   const acknowledgeFaults = useSimulationStore((s) => s.acknowledgeFaults);
   const releaseEmergencyStop = useSimulationStore((s) => s.releaseEmergencyStop);
   const reset = useSimulationStore((s) => s.reset);
+  const triggerQcRejectTest = useSimulationStore((s) => s.triggerQcRejectTest);
+  const closeAllDoors = useSimulationStore((s) => s.closeAllDoors);
 
   const activeRecords = faultRecords.filter((r) => r.active);
 
@@ -32,11 +34,25 @@ export const FaultPanel: React.FC = () => {
     <div className="h-full grid grid-cols-12 gap-2.5 px-3 py-2 overflow-y-auto bg-[#171C22] text-xs">
       {/* Left: 9 Fault Injection Triggers */}
       <div className="col-span-7 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
             Xəta diaqnostikası / Fault Injection Matrix (9 Scenarios)
           </span>
-          <span className="text-[10px] font-mono text-[#9AA7B2]">Toggle fault condition</span>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={triggerQcRejectTest}
+              className="px-2 py-0.5 bg-[#262F38] hover:bg-[#332818] border border-[#394550] hover:border-[#C98E2C] text-[#E6B55C] text-[10px] font-mono font-semibold"
+              title="Force next part to fail QC-401 laser inspection and divert to Reject Bin"
+            >
+              QC-401 Reject Test
+            </button>
+            <button
+              onClick={closeAllDoors}
+              className="px-2 py-0.5 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] text-[#9AA7B2] hover:text-[#E0E6EB] text-[10px] font-mono"
+            >
+              Close Doors
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">

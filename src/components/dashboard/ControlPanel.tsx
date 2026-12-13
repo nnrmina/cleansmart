@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { isActiveProcessState } from '../../simulation/StateMachine';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 
 const SPEED_OPTIONS: Array<0.5 | 1 | 2 | 5> = [0.5, 1, 2, 5];
 
@@ -25,6 +26,8 @@ export const ControlPanel: React.FC = () => {
   const refillWater = useSimulationStore((s) => s.refillWater);
   const updateConfig = useSimulationStore((s) => s.updateConfig);
   const selectRecipe = useSimulationStore((s) => s.selectRecipe);
+  const language = useSimulationStore((s) => s.language);
+  const t = UI_TEXT[language];
 
   const isRunning = isActiveProcessState(snapshot.state);
   const isPaused = snapshot.state === 'PAUSED';
@@ -36,7 +39,7 @@ export const ControlPanel: React.FC = () => {
       {/* Section Header */}
       <div className="px-3 py-2 bg-[#1C232A] border-b border-[#394550] flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-          İdarəetmə / Control
+          {t.controlTitle}
         </span>
         <span className="font-mono text-[10px] text-[#9AA7B2]">OP-01</span>
       </div>
@@ -49,7 +52,7 @@ export const ControlPanel: React.FC = () => {
           className="w-full py-2 px-3 bg-[#245A3E] hover:bg-[#2C6D4B] disabled:bg-[#262F38] disabled:text-[#6E7D8A] border border-[#389E68] disabled:border-[#394550] text-[#E0E6EB] font-semibold text-xs tracking-wide uppercase flex items-center justify-center gap-2 transition-colors"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
-          <span>START</span>
+          <span>{t.start}</span>
         </button>
 
         <div className="grid grid-cols-2 gap-1.5">
@@ -59,7 +62,7 @@ export const ControlPanel: React.FC = () => {
             className="py-1.5 px-2 bg-[#262F38] hover:bg-[#332818] border border-[#394550] hover:border-[#C98E2C] disabled:opacity-40 disabled:hover:bg-[#262F38] disabled:hover:border-[#394550] text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
             <Pause className="w-3 h-3" />
-            <span>PAUSE</span>
+            <span>{t.pause}</span>
           </button>
 
           <button
@@ -68,7 +71,7 @@ export const ControlPanel: React.FC = () => {
             className="py-1.5 px-2 bg-[#262F38] hover:bg-[#1D2D3D] border border-[#394550] hover:border-[#3E7FB8] disabled:opacity-40 disabled:hover:bg-[#262F38] disabled:hover:border-[#394550] text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
             <Play className="w-3 h-3" />
-            <span>RESUME</span>
+            <span>{t.resume}</span>
           </button>
 
           <button
@@ -77,7 +80,7 @@ export const ControlPanel: React.FC = () => {
             className="py-1.5 px-2 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] disabled:opacity-40 text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
             <Square className="w-3 h-3 fill-current" />
-            <span>STOP</span>
+            <span>{t.stop}</span>
           </button>
 
           <button
@@ -91,7 +94,7 @@ export const ControlPanel: React.FC = () => {
             className="py-1.5 px-2 bg-[#262F38] hover:bg-[#1D2D3D] border border-[#394550] hover:border-[#3E7FB8] disabled:opacity-40 text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>RESET</span>
+            <span>{t.reset}</span>
           </button>
         </div>
 
@@ -106,7 +109,7 @@ export const ControlPanel: React.FC = () => {
             }`}
           >
             <OctagonAlert className="w-4 h-4" />
-            <span>EMERGENCY STOP</span>
+            <span>{t.estop}</span>
           </button>
 
           {snapshot.faults.emergencyStop && (
@@ -115,7 +118,7 @@ export const ControlPanel: React.FC = () => {
               className="w-full py-1.5 px-2 bg-[#332818] hover:bg-[#3F311D] border border-[#C98E2C] text-[#E6B55C] text-[11px] font-semibold uppercase flex items-center justify-center gap-1.5 transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Release E-Stop Latch</span>
+              <span>{t.releaseEstop}</span>
             </button>
           )}
         </div>
@@ -125,7 +128,7 @@ export const ControlPanel: React.FC = () => {
       <div className="p-2.5 border-b border-[#394550] space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
-            Simulation Speed
+            {t.simSpeed}
           </span>
           <span className="font-mono text-[11px] text-[#E0E6EB]">
             {snapshot.config.simulationSpeed}x
@@ -152,7 +155,7 @@ export const ControlPanel: React.FC = () => {
 
         <div className="flex items-center justify-between pt-1">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
-            Line Mode
+            {t.lineMode}
           </span>
           <span className="font-mono text-[10px] text-[#9AA7B2]">
             {snapshot.config.operationMode}
@@ -168,7 +171,7 @@ export const ControlPanel: React.FC = () => {
                 : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
-            SEQ (1x)
+            {t.seqMode}
           </button>
           <button
             disabled={isRunning}
@@ -179,7 +182,7 @@ export const ControlPanel: React.FC = () => {
                 : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
-            PAR (3x)
+            {t.parMode}
           </button>
         </div>
       </div>
@@ -188,7 +191,7 @@ export const ControlPanel: React.FC = () => {
       <div className="p-2.5 space-y-2 flex-1">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
-            Recipe Configuration
+            {t.recipeConfig}
           </span>
           <span className="font-mono text-[10px] text-[#9AA7B2]">
             Σ{' '}
@@ -215,7 +218,7 @@ export const ControlPanel: React.FC = () => {
         {/* Stage Durations */}
         <div className="grid grid-cols-3 border border-[#394550] divide-x divide-[#394550] bg-[#262F38]">
           <label className="p-1.5 text-center">
-            <span className="block text-[9px] uppercase text-[#9AA7B2]">Yuma (s)</span>
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">{t.washShort}</span>
             <input
               type="number"
               min={2}
@@ -227,7 +230,7 @@ export const ControlPanel: React.FC = () => {
             />
           </label>
           <label className="p-1.5 text-center">
-            <span className="block text-[9px] uppercase text-[#9AA7B2]">Durulama</span>
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">{t.rinseShort}</span>
             <input
               type="number"
               min={2}
@@ -239,7 +242,7 @@ export const ControlPanel: React.FC = () => {
             />
           </label>
           <label className="p-1.5 text-center">
-            <span className="block text-[9px] uppercase text-[#9AA7B2]">Qurutma</span>
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">{t.dryShort}</span>
             <input
               type="number"
               min={2}
@@ -255,7 +258,7 @@ export const ControlPanel: React.FC = () => {
         {/* Batch Count & Conveyor Speed */}
         <div className="grid grid-cols-2 gap-1.5">
           <label className="bg-[#262F38] border border-[#394550] p-1.5">
-            <span className="block text-[9px] uppercase text-[#9AA7B2]">Batch Qty</span>
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">{t.batchQty}</span>
             <input
               type="number"
               min={1}
@@ -267,7 +270,7 @@ export const ControlPanel: React.FC = () => {
             />
           </label>
           <label className="bg-[#262F38] border border-[#394550] p-1.5">
-            <span className="block text-[9px] uppercase text-[#9AA7B2]">M-001 (m/s)</span>
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">{t.conveyorTag}</span>
             <input
               type="number"
               min={0.4}
@@ -287,7 +290,7 @@ export const ControlPanel: React.FC = () => {
         >
           <span className="flex items-center gap-1.5">
             <Droplets className="w-3.5 h-3.5 text-[#559CD6]" />
-            <span>Refill Tank TK-101</span>
+            <span>{t.refillTank}</span>
           </span>
           <span className="font-mono text-[#9AA7B2]">
             {snapshot.metrics.waterLevel.toFixed(0)}%

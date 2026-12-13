@@ -1,5 +1,6 @@
 import {
   ActuatorState,
+  ChamberDoorsState,
   FaultType,
   OperationMode,
   ProcessMetrics,
@@ -51,7 +52,8 @@ export function computeActuators(
   metrics: ProcessMetrics,
   operationMode: OperationMode = 'SEQUENTIAL',
   parallelFlags?: ParallelStationFlags,
-  sensorHealth?: Record<SensorId, SensorHealthMode>
+  sensorHealth?: Record<SensorId, SensorHealthMode>,
+  doorsOpen?: ChamberDoorsState
 ): ActuatorState {
   const eStopSensorFault =
     sensorHealth &&
@@ -102,6 +104,10 @@ export function computeActuators(
   const rinseTempFault = sensorHealth ? isSensorFaultMode(sensorHealth.rinseTemp) : false;
   const dryTempFault = sensorHealth ? isSensorFaultMode(sensorHealth.dryTemp) : false;
 
+  const washDoorOpen = doorsOpen?.washing ?? false;
+  const rinseDoorOpen = doorsOpen?.rinsing ?? false;
+  const dryDoorOpen = doorsOpen?.drying ?? false;
+
   const waterSafe =
     !faults.lowWaterLevel &&
     !waterSensorFault &&
@@ -123,12 +129,21 @@ export function computeActuators(
     }
 
     const washingPump =
-      parallelFlags.hasWashPart && waterSafe && !faults.washingPumpFailure && !washTempFault;
+      parallelFlags.hasWashPart &&
+      waterSafe &&
+      !faults.washingPumpFailure &&
+      !washTempFault &&
+      !washDoorOpen;
     const rinsingValve =
-      parallelFlags.hasRinsePart && waterSafe && !faults.rinsingValveFailure && !rinseTempFault;
-    const dryingFan = parallelFlags.hasDryPart && !faults.fanFailure;
+      parallelFlags.hasRinsePart &&
+      waterSafe &&
+      !faults.rinsingValveFailure &&
+      !rinseTempFault &&
+      !rinseDoorOpen;
+    const dryingFan = parallelFlags.hasDryPart && !faults.fanFailure && !dryDoorOpen;
     const heaterSafetyInterlock =
       dryingFan &&
+      !dryDoorOpen &&
       !faults.fanFailure &&
       !faults.heaterOverheating &&
       !faults.tempSensorFailure &&
@@ -150,19 +165,25 @@ export function computeActuators(
 
   // Standard SEQUENTIAL PLC mode
   const washingPump =
-    state === 'WASHING' && waterSafe && !faults.washingPumpFailure && !washTempFault;
+    state === 'WASHING' &&
+    waterSafe &&
+    !faults.washingPumpFailure &&
+    !washTempFault &&
+    !washDoorOpen;
 
   const rinsingValve =
     !washingPump &&
     state === 'RINSING' &&
     waterSafe &&
     !faults.rinsingValveFailure &&
-    !rinseTempFault;
+    !rinseTempFault &&
+    !rinseDoorOpen;
 
-  const dryingFan = state === 'DRYING' && !faults.fanFailure;
+  const dryingFan = state === 'DRYING' && !faults.fanFailure && !dryDoorOpen;
 
   const heaterSafetyInterlock =
     dryingFan &&
+    !dryDoorOpen &&
     !faults.fanFailure &&
     !faults.heaterOverheating &&
     !faults.tempSensorFailure &&

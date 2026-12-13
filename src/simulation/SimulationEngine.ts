@@ -1,5 +1,7 @@
 import {
   ActuatorState,
+  ChamberDoorsState,
+  ChamberKey,
   CycleRecord,
   EquipmentMaintenanceRecord,
   EventLogEntry,
@@ -172,6 +174,8 @@ export class SimulationEngine {
   private maintenance: Record<MaintenanceEquipmentId, EquipmentMaintenanceRecord>;
   private lastActuators: ActuatorState = createInitialActuators();
   private lastMaintenancePersistTime = 0;
+  private doorsOpen: ChamberDoorsState = { washing: false, rinsing: false, drying: false };
+  private forceNextQcReject = false;
 
   private parallel: ParallelSlots = {
     washPartId: null,
@@ -466,6 +470,14 @@ export class SimulationEngine {
       return true;
     }
 
+    // Check chamber inspection door safety interlocks before starting
+    if (this.doorsOpen.washing || this.doorsOpen.rinsing || this.doorsOpen.drying) {
+      this.state = 'ERROR';
+      this.lastError = 'Təhlükəsizlik qapısı açıqdır — başlatmadan əvvəl bütün kamera qapılarını bağlayın.';
+      this.addLog('ERROR', 'Qapı Kilidi', this.lastError);
+      return false;
+    }
+
     // Check critical sensor diagnostics before starting
     const h = this.sensorRuntime.healthModes;
     if (h.emergencyStop === 'SIGNAL_LOSS' || h.emergencyStop === 'OUT_OF_RANGE') {
@@ -665,6 +677,8 @@ export class SimulationEngine {
     this.faults = createInitialFaultFlags();
     this.sensorRuntime.healthModes = createInitialSensorHealth();
     this.sensorRuntime.stuckValues = {};
+    this.doorsOpen = { washing: false, rinsing: false, drying: false };
+    this.forceNextQcReject = false;
     this.faultRecords = this.faultRecords.map((r) => ({ ...r, active: false, acknowledged: true }));
     this.lastError = null;
     this.activePartId = null;
@@ -719,6 +733,53 @@ export class SimulationEngine {
     this.addLog('INFO', 'Tarixçə', 'İstehsal tarixçəsi təmizləndi.');
   }
 
+  // ==================== CHAMBER DOOR SAFETY INTERLOCKS & QC TEST ====================
+
+  public toggleChamberDoor(chamber: ChamberKey): void {
+    const nextOpen = !this.doorsOpen[chamber];
+    this.doorsOpen = { ...this.doorsOpen, [chamber]: nextOpen };
+
+    const chamberLabel =
+      chamber === 'washing'
+        ? 'Yuma (Station 1)'
+        : chamber === 'rinsing'
+          ? 'Durulama (Station 2)'
+          : 'Qurutma (Station 3)';
+
+    if (!nextOpen) {
+      this.addLog('INFO', 'Qapı Kilidi', `${chamberLabel} baxış qapısı bağlandı.`);
+      return;
+    }
+
+    this.addLog('WARNING', 'Qapı Kilidi', `${chamberLabel} baxış qapısı açıldı.`);
+
+    // Safety interlock: opening a chamber door during active operation halts the line
+    const activeConflict =
+      isActiveProcessState(this.state) &&
+      ((chamber === 'washing' && (this.state === 'WASHING' || this.parallel.washPartId !== null)) ||
+        (chamber === 'rinsing' && (this.state === 'RINSING' || this.parallel.rinsePartId !== null)) ||
+        (chamber === 'drying' && (this.state === 'DRYING' || this.parallel.dryPartId !== null)));
+
+    if (activeConflict) {
+      this.state = 'ERROR';
+      this.previousState = null;
+      this.lastError = `${chamberLabel} qapısı proses zamanı açıldı — təhlükəsizlik kilidi aktivdir.`;
+      this.addLog('ERROR', 'Qapı Kilidi', this.lastError);
+    }
+  }
+
+  public closeAllDoors(): void {
+    this.doorsOpen = { washing: false, rinsing: false, drying: false };
+    this.addLog('INFO', 'Qapı Kilidi', 'Bütün kamera baxış qapıları bağlandı.');
+  }
+
+  public setForceNextQcReject(flag: boolean): void {
+    this.forceNextQcReject = flag;
+    if (flag) {
+      this.addLog('WARNING', 'QC-401', 'Növbəti detal üçün keyfiyyət rədd (Brak) sınağı aktivləşdirildi.');
+    }
+  }
+
   // ==================== SENSOR DIAGNOSTICS (PHASE 3) ====================
 
   public setSensorHealth(sensorId: SensorId, mode: SensorHealthMode): void {
@@ -763,6 +824,8 @@ export class SimulationEngine {
   public resetAllSensorHealth(): void {
     this.sensorRuntime.healthModes = createInitialSensorHealth();
     this.sensorRuntime.stuckValues = {};
+    this.doorsOpen = { washing: false, rinsing: false, drying: false };
+    this.forceNextQcReject = false;
     this.addLog('INFO', 'Sensor Diaqnostikası', 'Bütün 13 sensor NORMAL diaqnostik vəziyyətə qaytarıldı.');
   }
 
@@ -1046,7 +1109,8 @@ export class SimulationEngine {
       this.metrics,
       this.config.operationMode,
       parallelFlags,
-      this.sensorRuntime.healthModes
+      this.sensorRuntime.healthModes,
+      this.doorsOpen
     );
 
     // 3. Advance centralized timers & sequential process
@@ -1107,6 +1171,11 @@ export class SimulationEngine {
 
     if (scanningPart && !this.scannedPartIds.has(scanningPart.id)) {
       this.scannedPartIds.add(scanningPart.id);
+      if (this.forceNextQcReject) {
+        scanningPart.cleanliness = 78;
+        scanningPart.wetness = 24;
+        this.forceNextQcReject = false;
+      }
       const passed = scanningPart.cleanliness >= 95 && scanningPart.wetness <= 5;
       scanningPart.qcStatus = passed ? 'PASS' : 'REJECT';
       this.metrics.lastQcScan = {
@@ -1391,12 +1460,23 @@ export class SimulationEngine {
 
   private completePartUnload(part: MetalPart): void {
     part.stage = 'COMPLETED';
-    const completedSoFar = this.parts.filter((p) => p.stage === 'COMPLETED').length;
-    part.x = STATION_COORDS.UNLOAD_X + 0.55;
-    part.z = (((completedSoFar - 1) % 3) - 1) * 0.42;
-
-    const qcPassed = part.cleanliness >= 95 && part.wetness <= 5;
+    const qcPassed = part.qcStatus === 'REJECT' ? false : part.cleanliness >= 95 && part.wetness <= 5;
     part.qcStatus = qcPassed ? 'PASS' : 'REJECT';
+
+    if (!qcPassed) {
+      // Divert rejected part into 3D Reject / Brak Bin beside output conveyor
+      const rejectedSoFar = this.parts.filter(
+        (p) => p.stage === 'COMPLETED' && p.qcStatus === 'REJECT'
+      ).length;
+      part.x = STATION_COORDS.REJECT_BIN_X + ((rejectedSoFar - 1) % 2) * 0.25;
+      part.z = STATION_COORDS.REJECT_BIN_Z;
+    } else {
+      const passedSoFar = this.parts.filter(
+        (p) => p.stage === 'COMPLETED' && p.qcStatus !== 'REJECT'
+      ).length;
+      part.x = STATION_COORDS.UNLOAD_X + 0.55;
+      part.z = (((passedSoFar - 1) % 3) - 1) * 0.42;
+    }
 
     this.batchCompleted += 1;
     const washT = this.config.operationMode === 'PARALLEL' ? this.config.washDuration : this.timers.washElapsed;
@@ -1593,7 +1673,8 @@ export class SimulationEngine {
       this.metrics,
       this.config.operationMode,
       this.getParallelFlags(),
-      this.sensorRuntime.healthModes
+      this.sensorRuntime.healthModes,
+      this.doorsOpen
     );
     const idealCycle =
       this.config.washDuration +
@@ -1627,6 +1708,7 @@ export class SimulationEngine {
       sensors,
       sensorHealth: { ...this.sensorRuntime.healthModes },
       actuators,
+      doorsOpen: { ...this.doorsOpen },
       maintenance: maintenanceCopy,
       recipes: [...this.recipes],
       faults: { ...this.faults },

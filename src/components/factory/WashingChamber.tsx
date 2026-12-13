@@ -2,6 +2,7 @@ import React from 'react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { STATION_COORDS } from '../../types/simulation';
 import { FACTORY_COLORS } from './FactoryMaterials';
+import { HingedGlassDoor } from './HingedGlassDoor';
 import { StationNameplate } from './StationNameplate';
 import { SteamEffect } from './SteamEffect';
 import { WaterSpray } from './WaterSpray';
@@ -143,35 +144,8 @@ export const WashingChamber: React.FC = () => {
         />
       </mesh>
 
-      {/* Front Transparent Tempered Glass Inspection Door + Aluminum Frame + Handle */}
-      <group position={[0, 2.02, 1.2]}>
-        <mesh>
-          <boxGeometry args={[2.86, 2.05, 0.04]} />
-          <meshPhysicalMaterial
-            color="#d8f3ff"
-            transparent
-            opacity={0.24}
-            roughness={0.08}
-            metalness={0.05}
-            transmission={0.5}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* Top & bottom glass trim bars */}
-        <mesh position={[0, 1.04, 0.02]}>
-          <boxGeometry args={[2.94, 0.07, 0.06]} />
-          <meshStandardMaterial color={FACTORY_COLORS.frameSteel} metalness={0.7} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, -1.04, 0.02]}>
-          <boxGeometry args={[2.94, 0.07, 0.06]} />
-          <meshStandardMaterial color={FACTORY_COLORS.frameSteel} metalness={0.7} roughness={0.3} />
-        </mesh>
-        {/* Chrome inspection door handle */}
-        <mesh position={[1.18, 0, 0.08]} castShadow>
-          <cylinderGeometry args={[0.022, 0.022, 0.42, 12]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.15} />
-        </mesh>
-      </group>
+      {/* Front Hinged Tempered Glass Inspection Door (Click handle to open/close) */}
+      <HingedGlassDoor chamber="washing" glassTint="#d8f3ff" />
 
       {/* Internal Overhead Spray Manifolds & 6 Brass Spray Nozzles */}
       {[-0.45, 0.45].map((mz, mIdx) => (

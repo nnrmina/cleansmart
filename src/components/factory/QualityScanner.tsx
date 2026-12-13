@@ -114,6 +114,24 @@ export const QualityScanner: React.FC = () => {
           <pointLight position={[0, 2.2, 0]} intensity={2.2} distance={3.5} color="#34d399" />
         </>
       )}
+      {/* 3D Industrial Reject / Brak Bin beside Output Conveyor (x = 8.35, z = +1.38) */}
+      <group position={[0.95, 0, 1.38]}>
+        {/* Bin base & four side walls */}
+        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.05, 0.9, 0.95]} />
+          <meshStandardMaterial color="#262f38" metalness={0.65} roughness={0.42} />
+        </mesh>
+        {/* Top red-industrial reject collar */}
+        <mesh position={[0, 0.93, 0]}>
+          <boxGeometry args={[1.1, 0.08, 1.0]} />
+          <meshStandardMaterial color="#991b1b" metalness={0.4} roughness={0.38} />
+        </mesh>
+        {/* Pneumatic diverter pusher mounted opposite the bin */}
+        <mesh position={[0, 1.15, -2.25]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.06, 0.06, 0.48, 12]} />
+          <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.28} />
+        </mesh>
+      </group>
     </group>
   );
 };

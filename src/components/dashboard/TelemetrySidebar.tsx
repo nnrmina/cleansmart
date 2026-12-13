@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { ActuatorPanel } from './ActuatorPanel';
 import { SensorPanel } from './SensorPanel';
 
 export const TelemetrySidebar: React.FC = () => {
   const { metrics, config, faults, actuators } = useSimulationStore((s) => s.snapshot);
+  const language = useSimulationStore((s) => s.language);
+  const t = UI_TEXT[language];
   const [section, setSection] = useState<'actuators' | 'sensors'>('actuators');
 
   const waterBarColor =
@@ -19,7 +22,7 @@ export const TelemetrySidebar: React.FC = () => {
       {/* Header Strip */}
       <div className="px-3 py-2 bg-[#1C232A] border-b border-[#394550] flex items-center justify-between shrink-0">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-          Process Telemetry
+          {t.telemetryTitle}
         </span>
         <span className="font-mono text-[10px] text-[#9AA7B2]">RTU-01</span>
       </div>
@@ -29,7 +32,7 @@ export const TelemetrySidebar: React.FC = () => {
         {/* Water Tank Level TK-101 */}
         <div className="bg-[#262F38] border border-[#394550] p-2">
           <div className="flex items-center justify-between text-[11px] mb-1.5">
-            <span className="text-[#9AA7B2] font-medium">Water Tank (TK-101)</span>
+            <span className="text-[#9AA7B2] font-medium">{t.waterTank}</span>
             <span
               className={`font-mono font-semibold tabular-nums ${
                 metrics.waterLevel < 20
@@ -53,21 +56,21 @@ export const TelemetrySidebar: React.FC = () => {
         {/* Temperatures & Belt Speed Table Grid */}
         <div className="grid grid-cols-2 border border-[#394550] bg-[#262F38]">
           <div className="p-2 border-b border-r border-[#394550]">
-            <div className="text-[10px] text-[#9AA7B2]">Yuma / Wash (S10)</div>
+            <div className="text-[10px] text-[#9AA7B2]">{t.washTemp}</div>
             <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
               {faults.tempSensorFailure ? 'FAULT' : `${metrics.washTemp.toFixed(1)} °C`}
             </div>
           </div>
 
           <div className="p-2 border-b border-[#394550]">
-            <div className="text-[10px] text-[#9AA7B2]">Durulama / Rinse (S11)</div>
+            <div className="text-[10px] text-[#9AA7B2]">{t.rinseTemp}</div>
             <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
               {faults.tempSensorFailure ? 'FAULT' : `${metrics.rinseTemp.toFixed(1)} °C`}
             </div>
           </div>
 
           <div className="p-2 border-r border-[#394550]">
-            <div className="text-[10px] text-[#9AA7B2]">Qurutma / Dry (S12)</div>
+            <div className="text-[10px] text-[#9AA7B2]">{t.dryTemp}</div>
             <div
               className={`font-mono text-[13px] font-semibold mt-0.5 tabular-nums ${
                 faults.heaterOverheating || metrics.dryTemp >= 90
@@ -80,7 +83,7 @@ export const TelemetrySidebar: React.FC = () => {
           </div>
 
           <div className="p-2">
-            <div className="text-[10px] text-[#9AA7B2]">Conveyor (M-001)</div>
+            <div className="text-[10px] text-[#9AA7B2]">{t.conveyorSpeed}</div>
             <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
               {actuators.conveyorMotor ? `${config.conveyorSpeed.toFixed(2)} m/s` : '0.00 m/s'}
             </div>
@@ -97,7 +100,7 @@ export const TelemetrySidebar: React.FC = () => {
                 : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
-            Mexanizmlər (8)
+            {t.actuatorsTab}
           </button>
           <button
             onClick={() => setSection('sensors')}
@@ -107,7 +110,7 @@ export const TelemetrySidebar: React.FC = () => {
                 : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
-            Sensorlar (13)
+            {t.sensorsTab}
           </button>
         </div>
       </div>

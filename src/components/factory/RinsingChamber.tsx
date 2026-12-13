@@ -2,6 +2,7 @@ import React from 'react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { STATION_COORDS } from '../../types/simulation';
 import { FACTORY_COLORS } from './FactoryMaterials';
+import { HingedGlassDoor } from './HingedGlassDoor';
 import { StationNameplate } from './StationNameplate';
 import { WaterSpray } from './WaterSpray';
 
@@ -139,33 +140,8 @@ export const RinsingChamber: React.FC = () => {
         />
       </mesh>
 
-      {/* Front Transparent Glass Door */}
-      <group position={[0, 2.02, 1.2]}>
-        <mesh>
-          <boxGeometry args={[2.86, 2.05, 0.04]} />
-          <meshPhysicalMaterial
-            color="#ecfeff"
-            transparent
-            opacity={0.22}
-            roughness={0.07}
-            metalness={0.05}
-            transmission={0.55}
-            depthWrite={false}
-          />
-        </mesh>
-        <mesh position={[0, 1.04, 0.02]}>
-          <boxGeometry args={[2.94, 0.07, 0.06]} />
-          <meshStandardMaterial color={FACTORY_COLORS.frameSteel} metalness={0.7} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, -1.04, 0.02]}>
-          <boxGeometry args={[2.94, 0.07, 0.06]} />
-          <meshStandardMaterial color={FACTORY_COLORS.frameSteel} metalness={0.7} roughness={0.3} />
-        </mesh>
-        <mesh position={[1.18, 0, 0.08]} castShadow>
-          <cylinderGeometry args={[0.022, 0.022, 0.42, 12]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.15} />
-        </mesh>
-      </group>
+      {/* Front Hinged Glass Inspection Door */}
+      <HingedGlassDoor chamber="rinsing" glassTint="#ecfeff" />
 
       {/* Internal Clean Water Spray Header + 4 Stainless Precision Nozzles */}
       <group position={[0, 2.95, 0]}>

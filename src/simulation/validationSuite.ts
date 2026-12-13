@@ -1,6 +1,6 @@
 import { SimulationEngine } from './SimulationEngine';
 import { validateRecipe } from './RecipeManager';
-import { ActuatorState } from '../types/simulation';
+import { ActuatorState, STATION_COORDS } from '../types/simulation';
 import { createMemoryStorage } from '../utils/persistence';
 
 export interface ValidationCaseResult {
@@ -497,6 +497,45 @@ export const ENGINEERING_VALIDATION_TESTS: Array<{
       engine.recordMaintenance('washingPump');
       assert(engine.getSnapshot().maintenance.washingPump.faultCount === 0, 'Recording maintenance must reset fault count');
       return `5 avadanlığın iş müddəti (Nasos=${afterCycle.washingPump.operatingSeconds.toFixed(1)}s, Qızdırıcı=${afterCycle.heatingElement.operatingSeconds.toFixed(1)}s) və xidmət qeydi təsdiqləndi.`;
+    },
+  },
+  {
+    id: 21,
+    name: '3D Baxış Qapısı Təhlükəsizlik Kilidi (Door Interlock)',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1 });
+      engine.start();
+      advanceUntilState(engine, 'WASHING', 15);
+      assert(engine.getSnapshot().actuators.washingPump, 'Wash pump should be active before opening door');
+
+      engine.toggleChamberDoor('washing');
+      const snap = engine.getSnapshot();
+      assert(snap.state === 'ERROR', `Expected ERROR when washing door opens during wash, got ${snap.state}`);
+      assert(!snap.actuators.washingPump, 'Wash pump MUST cut off immediately when inspection door opens');
+
+      engine.closeAllDoors();
+      assert(engine.reset(), 'Reset after closing doors failed');
+      assert(engine.getSnapshot().state === 'IDLE', 'Expected IDLE after door close and reset');
+      return 'Yuma qapısı açılanda P-101 dərhal kəsildi (ERROR), qapı bağlanıb sıfırlandıqda bərpa olundu.';
+    },
+  },
+  {
+    id: 22,
+    name: 'QC-401 Rədd (Brak) Detalının 3D Brak Qutusuna Yönləndirilməsi',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1, simulationSpeed: 1 });
+      engine.setForceNextQcReject(true);
+      engine.start();
+      advanceUntilState(engine, 'COMPLETED', 60);
+      const snap = engine.getSnapshot();
+      const part = snap.parts[0];
+      assert(part.qcStatus === 'REJECT', `Expected REJECT qcStatus, got ${part.qcStatus}`);
+      assert(
+        Math.abs(part.z - STATION_COORDS.REJECT_BIN_Z) < 0.05,
+        `Rejected part should divert to Reject Bin Z=${STATION_COORDS.REJECT_BIN_Z}, got Z=${part.z}`
+      );
+      assert(snap.stats.qcRejectedCount === 1, 'Expected qcRejectedCount === 1');
+      return `QC-401 rədd edilən detalı (${part.serialNumber}) 3D Brak qutusuna (Z=${part.z.toFixed(2)}m) yönləndirdi.`;
     },
   },
 ];

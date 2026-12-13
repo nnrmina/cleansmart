@@ -1,134 +1,90 @@
-# SmartClean 3D — Interactive Industrial Digital Twin Simulation
+# SmartClean 3D — Industrial SCADA / HMI Digital Twin Simulation
 
-**SmartClean 3D** is an interactive 3D industrial digital twin simulating an automated miniature parts-cleaning production line with three sequential technological stages:
+**SmartClean 3D** is an interactive 3D industrial digital twin and professional SCADA/HMI operator workstation simulating a miniature automated parts-cleaning production line with three sequential or parallel processing stages:
 
-1. **High-Pressure Washing** (default `10s` @ `40°C`)
-2. **Clean Water Rinsing** (default `6s` @ `25°C`)
-3. **Hot-Air Drying** (default `8s` @ `60°C`)
+1. **Yuma / Washing** (`P-101`, `TK-101` — default `10 s` @ `40 °C`)
+2. **Durulama / Rinsing** (`SV-201`, `TK-201` — default `6 s` @ `25 °C`)
+3. **Qurutma / Drying** (`FN-301`, `HT-301` — default `8 s` @ `60 °C`)
 
-Built for live university-level engineering demonstrations and technical presentations, the application combines a real-time 3D WebGL factory environment with a deterministic PLC-style Finite State Machine (FSM), 13 virtual sensors, 8 safety-interlocked actuators, 9 injectable fault scenarios, Recharts analytics, CSV export, and an automated 10-case engineering validation suite.
-
----
-
-## Key Features
-
-- **Realistic 3D Industrial Factory (Three.js + React Three Fiber + Drei)**
-  - Five physical sections along a unified coordinate system: Input Conveyor, Washing Chamber, Rinsing Chamber, Drying Chamber, and Output Conveyor.
-  - Brushed stainless steel enclosures, transparent glass inspection doors with chrome handles, moving cleated conveyor belt with 34 rotating rollers, machined metal workpieces (`flange`, `housing`, `gear`) whose surface cleanliness/wetness/warmth evolve dynamically.
-  - Distinct instanced particle effects for high-pressure washing jets, fine-mist clean water rinsing, and swirling hot-air drying streams alongside twin rotating industrial ventilation fans and glowing heating elements.
-  - External process water tank with live liquid height, centrifugal pump, solenoid valve coil indicators, electrical control cabinet (`MCC-01`) with 3-tier Andon stack light, interactive 3D Emergency Stop pedestal, and 13 visual sensors with toggleable photoelectric beams.
-  - Smoothly interpolated camera presets (`Overview`, `Top`, `Front`, `Side`, `Washing`, `Rinsing`, `Drying`) plus hover tooltips and clickable equipment technical specs.
-
-- **Deterministic Automation Engine & PLC Interlocks**
-  - 12-state Finite State Machine: `IDLE`, `LOADING`, `WASHING`, `TRANSFER_TO_RINSE`, `RINSING`, `TRANSFER_TO_DRY`, `DRYING`, `UNLOADING`, `COMPLETED`, `PAUSED`, `ERROR`, `EMERGENCY_STOP`.
-  - Centralized simulation clock with adjustable speeds (`0.5x`, `1x`, `2x`, `5x`), decoupled from React rendering.
-  - Hard safety interlocks guaranteeing incompatible actuators never run simultaneously (e.g., washing pump and rinsing valve are mutually exclusive; heating elements cannot energize without active drying fans and valid thermal telemetry; E-Stop de-energizes all process actuators immediately).
-
-- **Industrial SCADA / HMI Dashboard**
-  - Operator console (`START`, `PAUSE`, `RESUME`, `STOP`, `RESET`, `EMERGENCY STOP` + Latch Release) and configurable recipe timers, batch size (`1–10` parts), and conveyor speed.
-  - Real-time telemetry sidebar displaying water tank level, station temperatures, belt speed, 13 live sensors (`ACTIVE`, `INACTIVE`, `WARNING`, `FAULT`), and 8 actuators.
-  - Bottom SCADA workbench with 5 views: **Process Timeline & Timers**, **Production Analytics** (Recharts + CSV export), **Fault & Failure Lab** (9 injectable failure modes), **Event Log** (filterable by `INFO`/`SUCCESS`/`WARNING`/`ERROR` + CSV export), and **Test Results** (live 10-test engineering validation suite).
+> **Live Demo (GitHub Pages):** `https://nnrmina.github.io/cleansmart/` *(auto-deployed via GitHub Actions on every push to `main`)*
 
 ---
 
-## Technology Stack
+## Core Capabilities
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide React
-- **3D Engine:** Three.js, React Three Fiber, Drei
-- **State Management:** Zustand
-- **Analytics:** Recharts
-- **Testing:** Vitest
+### 1. Realistic 3D Industrial Factory (Three.js + React Three Fiber + Drei)
+- **5 Physical Sections:** Input Conveyor + 6-Axis Robot Loader (`RB-01`), Washing Chamber (`P-101` + `TK-101`), Rinsing Chamber (`SV-201` + `TK-201`), Drying Chamber (`FN-301` + `HT-301`), and Output Conveyor + Optical Laser Quality Control Scanner (`QC-401`) with 3D Reject Bin.
+- **Interactive Hinged Safety Doors:** Click any chamber's chrome inspection door handle (or toggle via the HUD) to swing the door open — triggering real PLC door-interlock protection.
+- **Dynamic Process Visuals:** Moving cleated conveyor belt with 34 rotating rollers (`M-001`), machined alloy parts (`flange`, `housing`, `gear`) whose surface cleanliness/wetness/warmth evolve dynamically, instanced pressurized wash jets, fine clean-water rinse mist, swirling hot-air convection particles, rising steam wisps, spinning industrial fans, and glowing heating coils.
+- **13 Visual 3D Sensors & Electrical Cabinet (`MCC-01`):** Toggleable photoelectric sensor beams, 3-tier Andon stack warning light, clickable 3D Emergency Stop pedestal, 7 smooth camera presets, hover readouts, and clickable equipment technical specs.
 
----
+### 2. Deterministic Automation Engine & Safety Interlocks
+- **12-State Finite State Machine:** `IDLE`, `LOADING`, `WASHING`, `TRANSFER_TO_RINSE`, `RINSING`, `TRANSFER_TO_DRY`, `DRYING`, `UNLOADING`, `COMPLETED`, `PAUSED`, `ERROR`, `EMERGENCY_STOP`.
+- **Dual Line Modes:** Standard **Sequential (`SEQ 1x`)** mode and high-throughput **Parallel (`PAR 3x`)** mode running all 3 chambers concurrently.
+- **Hard PLC Interlocks:** Mutual exclusion between `P-101` and `SV-201` in sequential mode; thermal interlock cutting `HT-301` if `FN-301` stalls, `S12` fails/sticks, or temp reaches `90 °C`; dry-run pump protection below `20%` water level; inspection door interlocks; and hardwired `E-STOP` override.
 
-## Project Architecture
-
-```text
-src/
-├── components/
-│   ├── factory/
-│   │   ├── FactoryScene.tsx          # Canvas, lighting, offline environment, CameraRig, HUD
-│   │   ├── FactoryInfrastructure.tsx # Floor, safety markings, columns, MCC-01 cabinet, E-Stop
-│   │   ├── FactoryMaterials.ts       # Industrial PBR palette & procedural conveyor belt texture
-│   │   ├── Conveyor.tsx              # Moving belt, 34 rotating rollers, VFD drive motor M-001
-│   │   ├── MetalPart.tsx             # Machined flange/housing/gear parts with live surface states
-│   │   ├── WashingChamber.tsx        # Chamber 1, 6 brass nozzles, tank TK-101, pump P-101
-│   │   ├── RinsingChamber.tsx        # Chamber 2, 4 stainless nozzles, solenoid valve SV-201
-│   │   ├── DryingChamber.tsx         # Chamber 3, glowing heating coils HT-301, recirculation ducts
-│   │   ├── IndustrialFan.tsx         # Rotating 6-blade industrial ventilation blowers FN-301
-│   │   ├── WaterSpray.tsx            # InstancedMesh wash jets, rinse mist, and hot-air streams
-│   │   └── SensorVisual.tsx          # 13 physical 3D sensor housings, status LEDs, laser beams
-│   └── dashboard/
-│       ├── Header.tsx                # Top SCADA status bar, clock, batch counters, PLC status
-│       ├── ControlPanel.tsx          # Operator pushbuttons, E-Stop, speed & recipe controls
-│       ├── TelemetrySidebar.tsx      # Water level, temps, belt speed + Sensor/Actuator panels
-│       ├── SensorPanel.tsx           # Live 13-sensor status table
-│       ├── ActuatorPanel.tsx         # Live 8-actuator status table
-│       ├── TimerPanel.tsx            # 5-stage pipeline tracker & stage countdown progress bars
-│       ├── StatisticsPanel.tsx       # Recharts analytics, KPIs, cycle history, CSV export
-│       ├── FaultPanel.tsx            # 9-fault injection lab & incident recovery controls
-│       ├── EventLog.tsx              # Filterable timestamped process event log + CSV export
-│       └── ValidationPanel.tsx       # In-app 10-case automated engineering test results page
-├── simulation/
-│   ├── SimulationEngine.ts           # Deterministic centralized digital twin controller
-│   ├── StateMachine.ts               # 12-state FSM transitions & stage descriptors
-│   ├── TimerController.ts            # Stage countdowns, cycle elapsed, production & downtime clocks
-│   ├── ConveyorController.ts         # Smooth kinematics, roller rotation, batch staging
-│   ├── SensorController.ts           # Real position/telemetry evaluation for all 13 sensors
-│   ├── ActuatorController.ts         # Interlocked actuator output solver
-│   ├── FaultManager.ts               # 9-fault catalog, blocking checks, incident records
-│   ├── validationSuite.ts            # Shared 10-case engineering validation suite
-│   └── SimulationEngine.test.ts      # Vitest test runner wrapper
-├── store/
-│   └── simulationStore.ts            # Zustand store bridging engine snapshots & UI state
-├── types/
-│   └── simulation.ts                 # Complete TypeScript domain types & station coordinates
-└── utils/
-    ├── calculations.ts               # Time formatting, math helpers, OEE/efficiency calculations
-    └── exportCSV.ts                  # RFC-compliant CSV export for statistics and event logs
-```
+### 3. Professional Industrial SCADA / HMI Workstation
+- **Industrial Graphite Design System (`#171C22` / `#222A32` / `#262F38` / `#394550`):** Compact Siemens WinCC-style operator workstation with bilingual **`AZ | EN`** toggle and zero decorative clutter.
+- **11 Bottom Process Workbench Modules:**
+  1. **Process Overview:** 5-stage pipeline tracker & stage countdown/elapsed timers.
+  2. **Live Trends:** Real-time Recharts graphs of 8 live engine metrics (`°C`, `%`, `bar`, `L/min`, `m³/h`) with `30s`/`60s`/`120s`/`300s` windows.
+  3. **P&ID Schematic:** Animated live SVG pipe/vessel flow diagram — click any station to focus the 3D camera.
+  4. **Recipe Management:** Built-in & custom recipes (save, load, duplicate, delete) with strict safety parameter validation.
+  5. **Sensor Diagnostics:** 13-channel health monitoring (`NORMAL`, `SIGNAL_LOSS`, `STUCK_SIGNAL`, `OUT_OF_RANGE`, `DELAYED_SIGNAL`) directly coupled to safety logic.
+  6. **Maintenance Dashboard:** Operating hours, activations, fault counts, and service recommendations for `P-101`, `SV-201`, `M-001`, `FN-301`, `HT-301`, explicitly separating simulated runtime schedules (`[SIM]`) from live PLC fault diagnostics (`[PLC]`).
+  7. **Persistent Production History:** Detailed table (serial, recipe, stage durations, peak temps, cleanliness, wetness, cycle duration, status, fault reason) saved in `localStorage` with CSV export.
+  8. **Analytics & OEE:** Live `OEE` (`Availability × Performance × Quality`), power (`kW`), energy (`kWh`), water (`L`), estimated cost (`AZN`), `CO₂`, Recharts charts, CSV exports, and printable **PDF Engineering Report**.
+  9. **Fault Diagnostics Lab:** 9 injectable failure scenarios + `QC-401` Reject Test + Alarm acknowledgement & PLC reset.
+  10. **Event Log:** Filterable timestamped process log with CSV export.
+  11. **Engineering Validation Suite:** All **22 automated tests** runnable directly inside the browser.
+- **Procedural Web Audio Sound Engine:** 100% offline synthesized conveyor, spray, fan, QC chime, and fault siren audio.
+- **Guided Presentation Tour & Keyboard Shortcuts:**
+  - `Space` — Start / Pause / Resume
+  - `Esc` — Emergency Stop (or close Operator Info modal)
+  - `1`–`7` — Camera Presets (`Overview`, `Washing`, `Rinsing`, `Drying`, `Top`, `Front`, `Side`)
 
 ---
 
 ## Installation & Execution
 
-### Prerequisites
-- Node.js 18+ and npm 9+
-
-### Install Dependencies
 ```bash
+# Install dependencies
 npm install
-```
 
-### Run Development Server
-```bash
+# Run local development server (http://localhost:5173/)
 npm run dev
-```
-Open the local URL shown in the terminal (default `http://localhost:5173`).
 
-### Run Automated Engineering Tests
-```bash
+# Run all 22 automated engineering validation tests (Vitest)
 npm test
-```
 
-### Build for Production
-```bash
+# Type-check and build optimized production bundle
 npm run build
-npm run preview
 ```
 
 ---
 
-## Engineering Validation Coverage
+## Automated Engineering Validation (`22 / 22` Tests)
 
-Both `npm test` (Vitest) and the in-app **Test Results (10)** tab execute the same live simulation test suite verifying:
-1. Normal production cycle & strict post-unload production counting
-2. Stage timer transitions (`10s` wash + `6s` rinse + `8s` dry = `24s`)
-3. Pause and resume progress preservation
-4. Controlled stop without premature part counting
-5. Emergency stop override, actuator cutoff, and latch release/reset recovery
+Both `npm test` and the in-app **Tests (22)** tab verify:
+1. Normal production cycle & strict post-unload counting
+2. Stage timer transitions (`10 s` + `6 s` + `8 s` = `24 s`)
+3. Pause & resume progress preservation
+4. Controlled stop without counting incomplete parts
+5. Emergency stop override & latch release recovery
 6. Low water level dry-run protection
-7. Heater overheating thermal cutoff protection
+7. Heater overheating (`>90 °C`) thermal cutoff
 8. Missing component start blocking
-9. Fan failure → heating element thermal interlock & actuator mutual exclusion
-10. Fault acknowledgement, PLC reset, and full recovery cycle
+9. Fan failure → heater thermal safety interlock
+10. Fault acknowledgement, PLC reset & full recovery cycle
+11. Parallel 3-chamber concurrent processing mode
+12. Energy (`kWh`), water (`L`), OEE & QC laser scanner telemetry
+13. Recipe validation, save, select & duplicate
+14. Live temperature & process trend telemetry buffer
+15. Water consumption & tank level depletion accuracy
+16. Sensor `SIGNAL_LOSS` & `OUT_OF_RANGE` safety trips
+17. Sensor `STUCK_SIGNAL` freeze detection & shutdown
+18. Invalid/unsafe configuration rejection
+19. Production history `localStorage` persistence across reload
+20. Maintenance operating-hour, fault & service-reset counters
+21. 3D chamber inspection door safety interlock
+22. `QC-401` rejected part diversion to 3D Reject Bin

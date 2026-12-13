@@ -321,6 +321,14 @@ export interface SelectedEquipment {
   description: string;
 }
 
+export type ChamberKey = 'washing' | 'rinsing' | 'drying';
+
+export interface ChamberDoorsState {
+  washing: boolean;
+  rinsing: boolean;
+  drying: boolean;
+}
+
 export interface SimulationSnapshot {
   state: SystemState;
   previousState: SystemState | null;
@@ -331,6 +339,7 @@ export interface SimulationSnapshot {
   sensors: Record<SensorId, SensorReading>;
   sensorHealth: Record<SensorId, SensorHealthMode>;
   actuators: ActuatorState;
+  doorsOpen: ChamberDoorsState;
   maintenance: Record<MaintenanceEquipmentId, EquipmentMaintenanceRecord>;
   recipes: ProcessRecipe[];
   faults: Record<FaultType, boolean>;
@@ -359,6 +368,8 @@ export const STATION_COORDS = {
   DRY_CENTER_X: 4.5,
   DRY_EXIT_X: 6.0,
   QC_SCANNER_X: 7.4,
+  REJECT_BIN_X: 8.35,
+  REJECT_BIN_Z: 1.38,
   UNLOAD_X: 9.2,
   CHAMBER_WIDTH: 3.2,
   CHAMBER_DEPTH: 2.6,
