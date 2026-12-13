@@ -275,6 +275,58 @@ export const ENGINEERING_VALIDATION_TESTS: Array<{
       return 'Nasos xətası təsdiqlənib sıfırlandıqdan sonra növbəti istehsal dövrü tam uğurla başa çatdı.';
     },
   },
+  {
+    id: 11,
+    name: 'Paralel Axın Rejimi (3 Kamera Eyni Anda İşləyir)',
+    run: () => {
+      const engine = new SimulationEngine({
+        targetPartCount: 3,
+        operationMode: 'PARALLEL',
+        washDuration: 6,
+        rinseDuration: 4,
+        dryDuration: 5,
+        simulationSpeed: 1,
+      });
+      assert(engine.start(), 'Parallel mode failed to start');
+      let sawConcurrentStations = false;
+      for (let i = 0; i < 800; i++) {
+        engine.step(0.1);
+        const snap = engine.getSnapshot();
+        // Thermal & motion interlocks must STILL hold in parallel mode
+        assert(!(snap.actuators.heatingElement && !snap.actuators.dryingFan), 'Thermal interlock violated in parallel mode');
+        assert(
+          !(snap.actuators.conveyorMotor && (snap.actuators.washingPump || snap.actuators.rinsingValve || snap.actuators.heatingElement)),
+          'Motion interlock violated in parallel mode'
+        );
+        if (snap.actuators.washingPump && snap.actuators.rinsingValve && snap.actuators.heatingElement) {
+          sawConcurrentStations = true;
+        }
+        if (snap.state === 'COMPLETED') break;
+      }
+      const finalSnap = engine.getSnapshot();
+      assert(finalSnap.state === 'COMPLETED', `Parallel batch did not complete (state: ${finalSnap.state})`);
+      assert(sawConcurrentStations, 'Expected all 3 chambers to run concurrently in parallel mode');
+      assert(finalSnap.stats.processedParts === 3, `Expected 3 parts processed, got ${finalSnap.stats.processedParts}`);
+      assert(finalSnap.stats.qcPassedCount === 3, 'All 3 parallel parts should pass QC scan');
+      return '3 detal eyni anda 3 kamerada emal olundu, QC skanerdən 3/3 keçdi və bütün təhlükəsizlik kilidləri qorundu.';
+    },
+  },
+  {
+    id: 12,
+    name: 'Enerji (kWh), Su Sərfi (L), OEE və QC Lazer Skaneri',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1, simulationSpeed: 1 });
+      engine.start();
+      advanceUntilState(engine, 'COMPLETED', 60);
+      const snap = engine.getSnapshot();
+      assert(snap.metrics.energy.totalEnergyKwh > 0, 'Energy kWh should be > 0');
+      assert(snap.metrics.energy.totalWaterLiters > 0, 'Water liters should be > 0');
+      assert(snap.metrics.energy.estimatedCostAzn > 0, 'Cost AZN should be > 0');
+      assert(snap.metrics.lastQcScan !== null && snap.metrics.lastQcScan.passed, 'QC scanner must record passing scan');
+      assert(snap.stats.oee.oeePct > 50, `Expected healthy OEE, got ${snap.stats.oee.oeePct}`);
+      return `Enerji: ${snap.metrics.energy.totalEnergyKwh.toFixed(4)} kWh, Su: ${snap.metrics.energy.totalWaterLiters.toFixed(1)} L, OEE: ${snap.stats.oee.oeePct.toFixed(1)}%, QC: KEÇDİ.`;
+    },
+  },
 ];
 
 export function runAllValidationTests(): ValidationCaseResult[] {

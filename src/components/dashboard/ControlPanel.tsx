@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Droplets,
   Gauge,
+  Layers,
   OctagonAlert,
   Pause,
   Play,
@@ -132,6 +133,45 @@ export const ControlPanel: React.FC = () => {
             </button>
           )}
         </div>
+      </div>
+
+      {/* Operation Mode Selector: Sequential vs Parallel 3-Chamber */}
+      <div className="p-3.5 border-b border-slate-800 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            İstehsal Rejimi
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            disabled={isRunning}
+            onClick={() => updateConfig({ operationMode: 'SEQUENTIAL' })}
+            className={`py-1.5 px-2 rounded-md text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
+              snapshot.config.operationMode === 'SEQUENTIAL'
+                ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white'
+            }`}
+          >
+            Ardıcıl (1x)
+          </button>
+          <button
+            disabled={isRunning}
+            onClick={() => updateConfig({ operationMode: 'PARALLEL' })}
+            className={`py-1.5 px-2 rounded-md text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
+              snapshot.config.operationMode === 'PARALLEL'
+                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white'
+            }`}
+          >
+            Paralel (3x)
+          </button>
+        </div>
+        <p className="text-[10px] text-slate-400">
+          {snapshot.config.operationMode === 'PARALLEL'
+            ? 'Eyni anda 3 kamerada 3 detal paralel emal olunur.'
+            : 'Hər detal tək-tək Yuma → Yaxalama → Qurutma keçir.'}
+        </p>
       </div>
 
       {/* Simulation Speed Selector */}

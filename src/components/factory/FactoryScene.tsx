@@ -10,7 +10,9 @@ import { Conveyor } from './Conveyor';
 import { DryingChamber } from './DryingChamber';
 import { FactoryInfrastructure } from './FactoryInfrastructure';
 import { MetalPart } from './MetalPart';
+import { QualityScanner } from './QualityScanner';
 import { RinsingChamber } from './RinsingChamber';
+import { RobotLoader } from './RobotLoader';
 import { SensorVisual } from './SensorVisual';
 import { WashingChamber } from './WashingChamber';
 
@@ -146,9 +148,11 @@ export const FactoryScene: React.FC = () => {
         {/* Complete 3D Production Line */}
         <FactoryInfrastructure />
         <Conveyor />
+        <RobotLoader />
         <WashingChamber />
         <RinsingChamber />
         <DryingChamber />
+        <QualityScanner />
         <SensorVisual />
 
         {/* Dynamic Metal Workpieces */}

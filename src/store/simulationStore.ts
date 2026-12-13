@@ -8,7 +8,7 @@ import {
   SimulationSnapshot,
 } from '../types/simulation';
 
-export type ActiveTab = 'timeline' | 'analytics' | 'faults' | 'logs' | 'validation';
+export type ActiveTab = 'timeline' | 'pid' | 'analytics' | 'faults' | 'logs' | 'validation';
 
 interface SimulationStore {
   engine: SimulationEngine;
@@ -19,6 +19,8 @@ interface SimulationStore {
   hoveredEquipment: string | null;
   activeBottomTab: ActiveTab;
   showSensorBeams: boolean;
+  soundEnabled: boolean;
+  tourActive: boolean;
 
   // Engine actions
   tick: (dtSeconds: number) => void;
@@ -41,6 +43,9 @@ interface SimulationStore {
   setHoveredEquipment: (label: string | null) => void;
   setActiveBottomTab: (tab: ActiveTab) => void;
   toggleSensorBeams: () => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  toggleSound: () => void;
+  setTourActive: (active: boolean) => void;
 }
 
 const singletonEngine = new SimulationEngine();
@@ -54,6 +59,8 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   hoveredEquipment: null,
   activeBottomTab: 'timeline',
   showSensorBeams: true,
+  soundEnabled: false,
+  tourActive: false,
 
   tick: (dtSeconds: number) => {
     const engine = get().engine;
@@ -140,4 +147,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   setHoveredEquipment: (label) => set({ hoveredEquipment: label }),
   setActiveBottomTab: (tab) => set({ activeBottomTab: tab }),
   toggleSensorBeams: () => set((s) => ({ showSensorBeams: !s.showSensorBeams })),
+  setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
+  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  setTourActive: (active) => set({ tourActive: active }),
 }));

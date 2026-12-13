@@ -46,7 +46,7 @@ export const ValidationPanel: React.FC = () => {
           className="flex items-center gap-1.5 px-3 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/50 text-cyan-200 text-xs font-semibold transition-colors"
         >
           <PlayCircle className="w-3.5 h-3.5" />
-          10 Testi Yenidən Yoxla
+          12 Testi Yenidən Yoxla
         </button>
       </div>
 

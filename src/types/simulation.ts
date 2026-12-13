@@ -12,6 +12,8 @@ export type SystemState =
   | 'ERROR'
   | 'EMERGENCY_STOP';
 
+export type OperationMode = 'SEQUENTIAL' | 'PARALLEL';
+
 export type SensorStatus = 'ACTIVE' | 'INACTIVE' | 'WARNING' | 'FAULT';
 
 export type SensorId =
@@ -121,6 +123,7 @@ export interface MetalPart {
   wetness: number; // 0-100
   temperature: number; // °C
   variant: 'flange' | 'housing' | 'gear';
+  qcStatus?: 'PENDING' | 'PASS' | 'REJECT';
 }
 
 export interface ProcessConfig {
@@ -130,9 +133,10 @@ export interface ProcessConfig {
   washTargetTemp: number; // °C, default 40
   rinseTargetTemp: number; // °C, default 25
   dryTargetTemp: number; // °C, default 60
-  conveyorSpeed: number; // m/s, default 1.4
+  conveyorSpeed: number; // m/s, default 1.5
   targetPartCount: number; // parts per batch, default 3
   simulationSpeed: 0.5 | 1 | 2 | 5;
+  operationMode: OperationMode;
 }
 
 export interface StageTimers {
@@ -148,6 +152,31 @@ export interface StageTimers {
   activeProductionSeconds: number;
 }
 
+export interface EnergyMetrics {
+  currentPowerKw: number;
+  totalEnergyKwh: number;
+  totalWaterLiters: number;
+  estimatedCostAzn: number;
+  co2Kg: number;
+}
+
+export interface OeeMetrics {
+  availabilityPct: number;
+  performancePct: number;
+  qualityPct: number;
+  oeePct: number;
+}
+
+export interface QcScanRecord {
+  partSerial: string;
+  cleanliness: number;
+  wetness: number;
+  passed: boolean;
+  simTime: number;
+}
+
+export type RobotArmPhase = 'IDLE' | 'PICKING' | 'PLACING' | 'RETURNING';
+
 export interface ProcessMetrics {
   waterLevel: number; // 0-100%
   washTemp: number; // °C
@@ -160,6 +189,11 @@ export interface ProcessMetrics {
   pumpPressureBar: number;
   rinseFlowLpm: number;
   airflowM3h: number;
+  robotPhase: RobotArmPhase;
+  robotProgress: number; // 0..1
+  qcScannerActive: boolean;
+  lastQcScan: QcScanRecord | null;
+  energy: EnergyMetrics;
 }
 
 export interface CycleRecord {
@@ -173,12 +207,15 @@ export interface CycleRecord {
   peakDryTemp: number;
   completedAtSimTime: number;
   faultReason?: string;
+  qcPassed?: boolean;
 }
 
 export interface ProductionStats {
   processedParts: number;
   successfulCycles: number;
   failedCycles: number;
+  qcPassedCount: number;
+  qcRejectedCount: number;
   batchCompleted: number;
   totalProductionTime: number;
   averageCycleDuration: number;
@@ -187,6 +224,7 @@ export interface ProductionStats {
   averageDryTime: number;
   efficiencyPercent: number;
   downtimeSeconds: number;
+  oee: OeeMetrics;
   history: CycleRecord[];
 }
 
@@ -241,6 +279,7 @@ export const STATION_COORDS = {
   DRY_ENTRY_X: 3.0,
   DRY_CENTER_X: 4.5,
   DRY_EXIT_X: 6.0,
+  QC_SCANNER_X: 7.4,
   UNLOAD_X: 9.2,
   CHAMBER_WIDTH: 3.2,
   CHAMBER_DEPTH: 2.6,

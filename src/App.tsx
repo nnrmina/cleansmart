@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Network,
   ShieldCheck,
 } from 'lucide-react';
 import { ControlPanel } from './components/dashboard/ControlPanel';
@@ -13,12 +14,15 @@ import { EventLog } from './components/dashboard/EventLog';
 import { FaultPanel } from './components/dashboard/FaultPanel';
 import { GuideModal } from './components/dashboard/GuideModal';
 import { Header } from './components/dashboard/Header';
+import { PidDiagramPanel } from './components/dashboard/PidDiagramPanel';
+import { PresentationTour } from './components/dashboard/PresentationTour';
 import { StatisticsPanel } from './components/dashboard/StatisticsPanel';
 import { TelemetrySidebar } from './components/dashboard/TelemetrySidebar';
 import { TimerPanel } from './components/dashboard/TimerPanel';
 import { ValidationPanel } from './components/dashboard/ValidationPanel';
 import { FactoryScene } from './components/factory/FactoryScene';
 import { ActiveTab, useSimulationStore } from './store/simulationStore';
+import { soundEngine } from './utils/soundEngine';
 
 const BOTTOM_TABS: Array<{
   id: ActiveTab;
@@ -26,10 +30,11 @@ const BOTTOM_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'timeline', label: 'Proses İzləmə', icon: Activity },
-  { id: 'analytics', label: 'Statistika', icon: BarChart3 },
+  { id: 'pid', label: 'P&ID Sxem', icon: Network },
+  { id: 'analytics', label: 'Statistika & OEE', icon: BarChart3 },
   { id: 'faults', label: 'Xəta Testi', icon: AlertTriangle },
   { id: 'logs', label: 'Hadisə Jurnalı', icon: ClipboardList },
-  { id: 'validation', label: 'Test Nəticələri (10)', icon: ShieldCheck },
+  { id: 'validation', label: 'Testlər (12)', icon: ShieldCheck },
 ];
 
 export const App: React.FC = () => {
@@ -37,14 +42,27 @@ export const App: React.FC = () => {
   const setActiveBottomTab = useSimulationStore((s) => s.setActiveBottomTab);
   const start = useSimulationStore((s) => s.start);
   const updateConfig = useSimulationStore((s) => s.updateConfig);
-  const activeFaultCount = useSimulationStore(
-    (s) => s.snapshot.faultRecords.filter((f) => f.active).length
-  );
+  const soundEnabled = useSimulationStore((s) => s.soundEnabled);
+  const setSoundEnabled = useSimulationStore((s) => s.setSoundEnabled);
+  const snapshot = useSimulationStore((s) => s.snapshot);
+  const activeFaultCount = snapshot.faultRecords.filter((f) => f.active).length;
 
-  // Clean UX defaults: show quick guide once on first visit, allow collapsing side/bottom panels
   const [showGuide, setShowGuide] = useState<boolean>(true);
   const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
   const [bottomExpanded, setBottomExpanded] = useState<boolean>(true);
+
+  // Sync Web Audio industrial sound engine with toggle & live actuators
+  useEffect(() => {
+    soundEngine.setEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    soundEngine.update(
+      snapshot.actuators,
+      snapshot.metrics.lastQcScan?.simTime ?? null,
+      snapshot.metrics.lastQcScan?.passed ?? true
+    );
+  }, [snapshot.actuators, snapshot.metrics.lastQcScan]);
 
   // Centralized simulation clock independent of React component rendering frequency
   useEffect(() => {
@@ -66,6 +84,7 @@ export const App: React.FC = () => {
 
   const handleStartDemo = () => {
     setShowGuide(false);
+    setSoundEnabled(true);
     updateConfig({ simulationSpeed: 2 });
     start();
   };
@@ -86,6 +105,7 @@ export const App: React.FC = () => {
         {/* CENTER 3D VIEWPORT */}
         <main className="flex-1 min-w-0 relative">
           <FactoryScene />
+          <PresentationTour />
         </main>
 
         {showRightPanel && <TelemetrySidebar />}
@@ -148,6 +168,7 @@ export const App: React.FC = () => {
         {bottomExpanded && (
           <div className="flex-1 min-h-0 overflow-hidden">
             {activeBottomTab === 'timeline' && <TimerPanel />}
+            {activeBottomTab === 'pid' && <PidDiagramPanel />}
             {activeBottomTab === 'analytics' && <StatisticsPanel />}
             {activeBottomTab === 'faults' && <FaultPanel />}
             {activeBottomTab === 'logs' && <EventLog />}

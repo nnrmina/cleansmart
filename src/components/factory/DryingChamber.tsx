@@ -4,6 +4,7 @@ import { STATION_COORDS } from '../../types/simulation';
 import { FACTORY_COLORS } from './FactoryMaterials';
 import { IndustrialFan } from './IndustrialFan';
 import { StationNameplate } from './StationNameplate';
+import { SteamEffect } from './SteamEffect';
 import { WaterSpray } from './WaterSpray';
 
 export const DryingChamber: React.FC = () => {
@@ -227,6 +228,14 @@ export const DryingChamber: React.FC = () => {
         active={fanActive && (heaterActive || heatRatio > 0.15)}
         mode="heat"
         originX={0}
+        speedMultiplier={snapshot.config.simulationSpeed}
+      />
+
+      {/* Warm Convection Steam Wisps during 60°C Drying */}
+      <SteamEffect
+        active={fanActive && heaterActive}
+        position={[0, 1.4, 0]}
+        tint="#fed7aa"
         speedMultiplier={snapshot.config.simulationSpeed}
       />
 

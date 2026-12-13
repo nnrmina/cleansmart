@@ -116,9 +116,9 @@ export const FactoryInfrastructure: React.FC = () => {
         <meshStandardMaterial color={FACTORY_COLORS.dryAccent} metalness={0.7} roughness={0.3} />
       </mesh>
 
-      {/* Main Electrical & PLC Control Cabinet (MCC-01) at rear-left */}
+      {/* Main Electrical & PLC Control Cabinet (MCC-01) at far rear-left */}
       <group
-        position={[-9.2, 0, -2.2]}
+        position={[-11.6, 0, -2.2]}
         onClick={handleSelectCabinet}
         onPointerOver={(e) => {
           e.stopPropagation();

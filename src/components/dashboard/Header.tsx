@@ -8,7 +8,10 @@ import {
   PackageCheck,
   PanelRightClose,
   PanelRightOpen,
+  Presentation,
   ShieldAlert,
+  Volume2,
+  VolumeX,
   Wifi,
 } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
@@ -45,6 +48,10 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const snapshot = useSimulationStore((s) => s.snapshot);
   const setActiveBottomTab = useSimulationStore((s) => s.setActiveBottomTab);
+  const soundEnabled = useSimulationStore((s) => s.soundEnabled);
+  const toggleSound = useSimulationStore((s) => s.toggleSound);
+  const tourActive = useSimulationStore((s) => s.tourActive);
+  const setTourActive = useSimulationStore((s) => s.setTourActive);
 
   const activeFaultCount = snapshot.faultRecords.filter((f) => f.active).length;
 
@@ -114,11 +121,36 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <button
+          onClick={toggleSound}
+          title={soundEnabled ? 'Sənaye səslərini söndür' : 'Sənaye səslərini aç (su, fan, sirena)'}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs font-semibold transition-colors ${
+            soundEnabled
+              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200'
+              : 'bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-300'
+          }`}
+        >
+          {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          <span className="hidden xl:inline">{soundEnabled ? 'Səs Açıq' : 'Səs'}</span>
+        </button>
+
+        <button
+          onClick={() => setTourActive(!tourActive)}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-semibold transition-colors ${
+            tourActive
+              ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+              : 'bg-blue-600/20 hover:bg-blue-600/35 border-blue-500/50 text-blue-200'
+          }`}
+        >
+          <Presentation className="w-3.5 h-3.5" />
+          <span className="hidden md:inline">{tourActive ? 'Turu Bitir' : 'Təqdimat Turu'}</span>
+        </button>
+
+        <button
           onClick={onOpenGuide}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold transition-colors"
         >
           <HelpCircle className="w-3.5 h-3.5" />
-          <span>Necə istifadə edim?</span>
+          <span className="hidden lg:inline">Bələdçi</span>
         </button>
 
         <button

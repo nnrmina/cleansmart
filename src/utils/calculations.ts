@@ -1,4 +1,4 @@
-import { CycleRecord, ProductionStats } from '../types/simulation';
+import { CycleRecord, OeeMetrics, ProductionStats } from '../types/simulation';
 
 export function formatSimTime(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -27,10 +27,13 @@ export function computeProductionStats(
   history: CycleRecord[],
   batchCompleted: number,
   totalProductionTime: number,
-  downtimeSeconds: number
+  downtimeSeconds: number,
+  idealCycleSeconds = 36
 ): ProductionStats {
   const successful = history.filter((c) => c.status === 'SUCCESS');
   const failed = history.filter((c) => c.status === 'FAILED');
+  const qcPassedCount = successful.filter((c) => c.qcPassed !== false).length;
+  const qcRejectedCount = successful.filter((c) => c.qcPassed === false).length + failed.length;
 
   const avg = (values: number[]) =>
     values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
@@ -42,7 +45,22 @@ export function computeProductionStats(
 
   const totalRunWindow = totalProductionTime + downtimeSeconds;
   const availability = totalRunWindow > 0 ? totalProductionTime / totalRunWindow : 1;
-  const quality = history.length > 0 ? successful.length / history.length : 1;
+  const quality = history.length > 0 ? qcPassedCount / history.length : 1;
+  const performance =
+    successful.length > 0 && totalProductionTime > 0
+      ? clamp((successful.length * idealCycleSeconds) / totalProductionTime, 0, 1)
+      : 1;
+
+  const oee: OeeMetrics = {
+    availabilityPct: clamp(availability * 100, 0, 100),
+    performancePct: clamp(performance * 100, 0, 100),
+    qualityPct: clamp(quality * 100, 0, 100),
+    oeePct:
+      history.length === 0 && totalRunWindow === 0
+        ? 100
+        : clamp(availability * performance * quality * 100, 0, 100),
+  };
+
   const efficiencyPercent =
     history.length === 0 && totalRunWindow === 0
       ? 100
@@ -52,6 +70,8 @@ export function computeProductionStats(
     processedParts: successful.length,
     successfulCycles: successful.length,
     failedCycles: failed.length,
+    qcPassedCount,
+    qcRejectedCount,
     batchCompleted,
     totalProductionTime,
     averageCycleDuration,
@@ -60,6 +80,7 @@ export function computeProductionStats(
     averageDryTime,
     efficiencyPercent,
     downtimeSeconds,
+    oee,
     history,
   };
 }

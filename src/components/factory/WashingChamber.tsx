@@ -3,6 +3,7 @@ import { useSimulationStore } from '../../store/simulationStore';
 import { STATION_COORDS } from '../../types/simulation';
 import { FACTORY_COLORS } from './FactoryMaterials';
 import { StationNameplate } from './StationNameplate';
+import { SteamEffect } from './SteamEffect';
 import { WaterSpray } from './WaterSpray';
 
 export const WashingChamber: React.FC = () => {
@@ -282,6 +283,14 @@ export const WashingChamber: React.FC = () => {
         active={isActive}
         mode="wash"
         originX={0}
+        speedMultiplier={snapshot.config.simulationSpeed}
+      />
+
+      {/* Warm Vapor / Steam rising during 40°C washing */}
+      <SteamEffect
+        active={isActive}
+        position={[0, 1.5, 0]}
+        tint="#bae6fd"
         speedMultiplier={snapshot.config.simulationSpeed}
       />
 
