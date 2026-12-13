@@ -16,6 +16,13 @@ export type OperationMode = 'SEQUENTIAL' | 'PARALLEL';
 
 export type SensorStatus = 'ACTIVE' | 'INACTIVE' | 'WARNING' | 'FAULT';
 
+export type SensorHealthMode =
+  | 'NORMAL'
+  | 'SIGNAL_LOSS'
+  | 'STUCK_SIGNAL'
+  | 'OUT_OF_RANGE'
+  | 'DELAYED_SIGNAL';
+
 export type SensorId =
   | 'partPresence'
   | 'inputConveyor'
@@ -37,10 +44,14 @@ export interface SensorReading {
   shortName: string;
   station: 'INPUT' | 'WASHING' | 'RINSING' | 'DRYING' | 'OUTPUT' | 'UTILITY' | 'SAFETY';
   status: SensorStatus;
-  value: number | boolean;
+  value: number | boolean | null;
+  rawValue: number | boolean;
   unit?: string;
   position: [number, number, number];
   description: string;
+  health: SensorHealthMode;
+  lastUpdateSimTime: number;
+  diagnosticMessage: string;
 }
 
 export type ActuatorId =
@@ -52,6 +63,31 @@ export type ActuatorId =
   | 'drainageValve'
   | 'warningLight'
   | 'alarmSystem';
+
+export type MaintenanceEquipmentId =
+  | 'washingPump'
+  | 'rinsingValve'
+  | 'conveyorMotor'
+  | 'dryingFan'
+  | 'heatingElement';
+
+export type MaintenanceRecommendation = 'OK' | 'DUE_SOON' | 'SERVICE_REQUIRED';
+
+export interface EquipmentMaintenanceRecord {
+  id: MaintenanceEquipmentId;
+  name: string;
+  code: string;
+  operatingSeconds: number;
+  baselineHours: number; // Simulated initial commissioning hours
+  serviceIntervalHours: number;
+  activationCount: number;
+  faultCount: number;
+  lastMaintenanceDate: string;
+  lastMaintenanceHours: number;
+  recommendation: MaintenanceRecommendation;
+  isActiveNow: boolean;
+  hasActiveFaultNow: boolean;
+}
 
 export type WarningLightMode = 'OFF' | 'GREEN' | 'YELLOW' | 'RED';
 
@@ -126,6 +162,25 @@ export interface MetalPart {
   qcStatus?: 'PENDING' | 'PASS' | 'REJECT';
 }
 
+export interface ProcessRecipe {
+  id: string;
+  name: string;
+  description?: string;
+  washDuration: number;
+  washTargetTemp: number;
+  rinseDuration: number;
+  rinseTargetTemp: number;
+  dryDuration: number;
+  dryTargetTemp: number;
+  conveyorSpeed: number;
+  isBuiltIn?: boolean;
+}
+
+export interface RecipeValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
 export interface ProcessConfig {
   washDuration: number; // seconds, default 10
   rinseDuration: number; // seconds, default 6
@@ -137,6 +192,8 @@ export interface ProcessConfig {
   targetPartCount: number; // parts per batch, default 3
   simulationSpeed: 0.5 | 1 | 2 | 5;
   operationMode: OperationMode;
+  activeRecipeId: string;
+  activeRecipeName: string;
 }
 
 export interface StageTimers {
@@ -175,6 +232,18 @@ export interface QcScanRecord {
   simTime: number;
 }
 
+export interface TelemetrySample {
+  simTime: number;
+  washTemp: number; // °C
+  rinseTemp: number; // °C
+  dryTemp: number; // °C
+  waterLevel: number; // %
+  pumpPressureBar: number; // bar
+  rinseFlowLpm: number; // L/min
+  airflowM3h: number; // m³/h
+  partWetness: number; // %
+}
+
 export type RobotArmPhase = 'IDLE' | 'PICKING' | 'PLACING' | 'RETURNING';
 
 export interface ProcessMetrics {
@@ -199,13 +268,19 @@ export interface ProcessMetrics {
 export interface CycleRecord {
   cycleNumber: number;
   partSerial: string;
+  recipeName: string;
   status: 'SUCCESS' | 'FAILED';
   washTime: number;
   rinseTime: number;
   dryTime: number;
   totalDuration: number;
+  peakWashTemp: number;
+  peakRinseTemp: number;
   peakDryTemp: number;
+  finalCleanliness: number;
+  finalWetness: number;
   completedAtSimTime: number;
+  completedAtWallTime: string;
   faultReason?: string;
   qcPassed?: boolean;
 }
@@ -252,8 +327,12 @@ export interface SimulationSnapshot {
   config: ProcessConfig;
   timers: StageTimers;
   metrics: ProcessMetrics;
+  trends: TelemetrySample[];
   sensors: Record<SensorId, SensorReading>;
+  sensorHealth: Record<SensorId, SensorHealthMode>;
   actuators: ActuatorState;
+  maintenance: Record<MaintenanceEquipmentId, EquipmentMaintenanceRecord>;
+  recipes: ProcessRecipe[];
   faults: Record<FaultType, boolean>;
   faultRecords: FaultRecord[];
   parts: MetalPart[];

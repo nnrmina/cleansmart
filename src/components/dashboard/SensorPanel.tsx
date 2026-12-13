@@ -1,33 +1,18 @@
 import React from 'react';
-import { Radio } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { SensorReading, SensorStatus } from '../../types/simulation';
-import { SENSOR_STATUS_AZ } from '../../utils/i18nAz';
 
 function badgeClass(status: SensorStatus): string {
   switch (status) {
     case 'ACTIVE':
-      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+      return 'bg-[#1C3026] text-[#66C792] border-[#389E68]';
     case 'WARNING':
-      return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+      return 'bg-[#332818] text-[#E6B55C] border-[#C98E2C]';
     case 'FAULT':
-      return 'bg-red-500/25 text-red-300 border-red-500/60';
+      return 'bg-[#361E20] text-[#E87A7A] border-[#C94444]';
     case 'INACTIVE':
     default:
-      return 'bg-slate-800/80 text-slate-400 border-slate-700/70';
-  }
-}
-
-function dotClass(status: SensorStatus): string {
-  switch (status) {
-    case 'ACTIVE':
-      return 'bg-emerald-400 shadow-[0_0_6px_#10b981]';
-    case 'WARNING':
-      return 'bg-amber-400 shadow-[0_0_6px_#f59e0b]';
-    case 'FAULT':
-      return 'bg-red-500 shadow-[0_0_6px_#ef4444] animate-pulse';
-    default:
-      return 'bg-slate-600';
+      return 'bg-[#222A32] text-[#9AA7B2] border-[#394550]';
   }
 }
 
@@ -36,43 +21,45 @@ export const SensorPanel: React.FC = () => {
   const list = Object.values(sensors) as SensorReading[];
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
-          <Radio className="w-3.5 h-3.5 text-cyan-400" />
-          Virtual Sensorlar (13)
-        </span>
-        <span className="text-[10px] text-slate-500">Üzərinə gəlin — izah</span>
-      </div>
-
-      <div className="space-y-1.5">
-        {list.map((sensor) => (
-          <div
-            key={sensor.id}
-            title={sensor.description}
-            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-900/70 border border-slate-800/80 text-[11px]"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass(sensor.status)}`} />
-              <span className="text-slate-200 truncate">{sensor.shortName}</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {typeof sensor.value === 'number' && (
-                <span className="font-mono text-[10px] text-cyan-300">
-                  {sensor.value === -99.9 ? 'XƏTA' : `${sensor.value}${sensor.unit ?? ''}`}
+    <div className="border border-[#394550] bg-[#171C22]">
+      <table className="w-full text-left border-collapse text-[11px]">
+        <thead>
+          <tr className="bg-[#262F38] text-[#9AA7B2] border-b border-[#394550] text-[10px] uppercase">
+            <th className="py-1.5 px-2 font-semibold">Sensor</th>
+            <th className="py-1.5 px-1.5 font-semibold text-right">Val</th>
+            <th className="py-1.5 px-2 font-semibold text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#394550]">
+          {list.map((sensor) => (
+            <tr key={sensor.id} title={sensor.description} className="hover:bg-[#222A32]">
+              <td className="py-1 px-2 text-[#E0E6EB] truncate max-w-[130px]">
+                {sensor.shortName}
+              </td>
+              <td className="py-1 px-1.5 font-mono text-[10px] text-[#9AA7B2] text-right tabular-nums whitespace-nowrap">
+                {sensor.value === null
+                  ? 'N/A'
+                  : typeof sensor.value === 'number'
+                    ? sensor.value === -99.9
+                      ? 'ERR'
+                      : `${sensor.value}${sensor.unit ?? ''}`
+                    : sensor.value
+                      ? '1'
+                      : '0'}
+              </td>
+              <td className="py-1 px-2 text-right whitespace-nowrap">
+                <span
+                  className={`inline-block px-1.5 py-0.5 border font-mono text-[9px] font-semibold ${badgeClass(
+                    sensor.status
+                  )}`}
+                >
+                  {sensor.status}
                 </span>
-              )}
-              <span
-                className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border ${badgeClass(
-                  sensor.status
-                )}`}
-              >
-                {SENSOR_STATUS_AZ[sensor.status]}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 };

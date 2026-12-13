@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCheck, RotateCcw, ShieldOff, Zap } from 'lucide-react';
+import { CheckCheck, RotateCcw, ShieldOff } from 'lucide-react';
 import { FAULT_CATALOG } from '../../simulation/FaultManager';
 import { useSimulationStore } from '../../store/simulationStore';
 import { FaultType } from '../../types/simulation';
@@ -29,17 +29,14 @@ export const FaultPanel: React.FC = () => {
   const activeRecords = faultRecords.filter((r) => r.active);
 
   return (
-    <div className="h-full grid grid-cols-12 gap-3 px-4 py-2 overflow-y-auto">
-      {/* Left: 9 Fault Injection Buttons */}
+    <div className="h-full grid grid-cols-12 gap-2.5 px-3 py-2 overflow-y-auto bg-[#171C22] text-xs">
+      {/* Left: 9 Fault Injection Triggers */}
       <div className="col-span-7 flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-            <Zap className="w-3.5 h-3.5" />
-            Qəza və Nasazlıq Sınaq Laboratoriyası (9 ssenari)
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
+            Xəta diaqnostikası / Fault Injection Matrix (9 Scenarios)
           </span>
-          <span className="text-[10px] text-slate-400">
-            Sınamaq üçün istənilən qəzaya klikləyin
-          </span>
+          <span className="text-[10px] font-mono text-[#9AA7B2]">Toggle fault condition</span>
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">
@@ -51,21 +48,25 @@ export const FaultPanel: React.FC = () => {
               <button
                 key={faultKey}
                 onClick={() => (isActive ? clearFault(faultKey) : injectFault(faultKey))}
-                className={`text-left px-2.5 py-1.5 rounded-md border transition-all ${
+                className={`text-left px-2 py-1.5 border transition-colors ${
                   isActive
-                    ? 'bg-red-600/25 border-red-500 text-red-100 shadow-sm shadow-red-600/20'
-                    : 'bg-slate-900/80 border-slate-800 hover:border-amber-500/60 hover:bg-slate-800/80 text-slate-200'
+                    ? 'bg-[#361E20] border-[#C94444] text-[#F5D5D5]'
+                    : 'bg-[#262F38] border-[#394550] hover:border-[#C98E2C] text-[#E0E6EB]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] font-semibold truncate">{meta.label}</span>
                   <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      isActive ? 'bg-red-500 animate-pulse' : 'bg-slate-600'
+                    className={`px-1 py-0 font-mono text-[8px] font-bold border ${
+                      isActive
+                        ? 'bg-[#5A1E22] border-[#E05252] text-white'
+                        : 'bg-[#171C22] border-[#394550] text-[#9AA7B2]'
                     }`}
-                  />
+                  >
+                    {isActive ? 'FAULT' : 'OK'}
+                  </span>
                 </div>
-                <div className="text-[9px] text-slate-400 truncate mt-0.5">
+                <div className="text-[9px] font-mono text-[#9AA7B2] truncate mt-0.5">
                   {FAULT_SHORT_HINT_AZ[faultKey]}
                 </div>
               </button>
@@ -74,30 +75,29 @@ export const FaultPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Right: Active Incidents & Recovery */}
-      <div className="col-span-5 bg-slate-900/80 border border-slate-800 rounded-md p-2.5 flex flex-col justify-between gap-2">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-            <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-            Aktiv Xətalar ({activeRecords.length})
+      {/* Right: Alarm Hierarchy & Recovery */}
+      <div className="col-span-5 bg-[#222A32] border border-[#394550] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-2.5 py-1.5 bg-[#1C232A] border-b border-[#394550] shrink-0">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
+            Active Alarms ({activeRecords.length})
           </span>
           <div className="flex items-center gap-1">
             {faults.emergencyStop && (
               <button
                 onClick={releaseEmergencyStop}
-                className="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-[10px] font-semibold flex items-center gap-1"
+                className="px-2 py-0.5 bg-[#332818] hover:bg-[#3F311D] border border-[#C98E2C] text-[#E6B55C] text-[10px] font-semibold flex items-center gap-1"
               >
                 <ShieldOff className="w-3 h-3" />
-                Kilidi Aç
+                <span>Release E-Stop</span>
               </button>
             )}
             <button
               onClick={acknowledgeFaults}
               disabled={activeRecords.length === 0}
-              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[10px] font-semibold flex items-center gap-1"
+              className="px-2 py-0.5 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] disabled:opacity-40 text-[#E0E6EB] text-[10px] font-semibold flex items-center gap-1"
             >
               <CheckCheck className="w-3 h-3" />
-              Təsdiqlə
+              <span>ACK</span>
             </button>
             <button
               onClick={() => reset(false)}
@@ -105,35 +105,41 @@ export const FaultPanel: React.FC = () => {
                 faults.emergencyStop ||
                 (state !== 'ERROR' && state !== 'EMERGENCY_STOP' && activeRecords.length === 0)
               }
-              className="px-2 py-1 rounded bg-blue-600/80 hover:bg-blue-500 disabled:opacity-40 text-white text-[10px] font-semibold flex items-center gap-1"
+              className="px-2 py-0.5 bg-[#1D2D3D] hover:bg-[#253A4F] border border-[#3E7FB8] disabled:opacity-40 text-[#E0E6EB] text-[10px] font-semibold flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
-              Sıfırla
+              <span>RESET</span>
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5 max-h-[108px]">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
           {activeRecords.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-emerald-400/90 text-center">
-              Bütün təhlükəsizlik sistemləri normaldır — aktiv xəta yoxdur.
+            <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#66C792]">
+              ALL SAFETY INTERLOCKS NOMINAL — NO ACTIVE ALARMS
             </div>
           ) : (
             activeRecords.map((rec) => (
               <div
                 key={rec.id}
-                className="p-2 rounded bg-red-950/40 border border-red-500/40 text-[11px]"
+                className={`p-2 border text-[11px] ${
+                  rec.severity === 'CRITICAL'
+                    ? 'bg-[#361E20] border-[#C94444]'
+                    : 'bg-[#332818] border-[#C98E2C]'
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-red-200">{rec.label}</span>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {formatSimTime(rec.timestamp)} • {rec.acknowledged ? 'TƏSDİQLƏNDİ' : 'YENİ'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#E0E6EB]">
+                    [{rec.severity}] {rec.label}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#9AA7B2]">
+                    {formatSimTime(rec.timestamp)} | {rec.acknowledged ? 'ACK' : 'UNACK'}
                   </span>
                 </div>
-                <div className="text-[10px] text-amber-300 mt-0.5">
-                  Təsir edilən: {rec.affectedComponent}
+                <div className="text-[10px] font-mono text-[#E6B55C] mt-0.5">
+                  Equipment: {rec.affectedComponent}
                 </div>
-                <div className="text-[10px] text-slate-300 mt-0.5">{rec.message}</div>
+                <div className="text-[10px] text-[#E0E6EB]/90 mt-0.5">{rec.message}</div>
               </div>
             ))
           )}

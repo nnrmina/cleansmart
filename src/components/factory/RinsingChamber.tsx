@@ -123,7 +123,7 @@ export const RinsingChamber: React.FC = () => {
         <meshStandardMaterial color={FACTORY_COLORS.rinseAccent} metalness={0.4} roughness={0.35} />
       </mesh>
       <StationNameplate
-        title="MƏNTƏQƏ 02 • YAXALAMA"
+        title="MƏNTƏQƏ 02 • DURULAMA"
         subtitle="TƏMİZ SU İLƏ DURULAMA • 25°C"
         accentHex="#06b6d4"
         position={[0, 3.58, 1.24]}

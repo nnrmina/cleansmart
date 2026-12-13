@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Droplets, Gauge, Thermometer } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { ActuatorPanel } from './ActuatorPanel';
 import { SensorPanel } from './SensorPanel';
@@ -10,40 +9,40 @@ export const TelemetrySidebar: React.FC = () => {
 
   const waterBarColor =
     metrics.waterLevel < 20
-      ? 'bg-red-500'
+      ? 'bg-[#C94444]'
       : metrics.waterLevel < 35
-        ? 'bg-amber-400'
-        : 'bg-sky-400';
+        ? 'bg-[#C98E2C]'
+        : 'bg-[#3E7FB8]';
 
   return (
-    <aside className="w-72 shrink-0 bg-[#10161f] border-l border-slate-800 flex flex-col overflow-hidden">
-      {/* Live Process Telemetry Header Cards */}
-      <div className="p-3 border-b border-slate-800 space-y-2.5 shrink-0">
-        <div>
-          <h2 className="text-xs font-bold text-white">Canlı Ölçülər</h2>
-          <p className="text-[11px] text-slate-400">Su səviyyəsi, istilik və avadanlıq statusu</p>
-        </div>
+    <aside className="w-[292px] shrink-0 bg-[#222A32] border-l border-[#394550] flex flex-col overflow-hidden text-xs select-none">
+      {/* Header Strip */}
+      <div className="px-3 py-2 bg-[#1C232A] border-b border-[#394550] flex items-center justify-between shrink-0">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
+          Process Telemetry
+        </span>
+        <span className="font-mono text-[10px] text-[#9AA7B2]">RTU-01</span>
+      </div>
 
-        {/* Water Level Bar */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-md p-2">
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="flex items-center gap-1 text-slate-300 font-medium">
-              <Droplets className="w-3.5 h-3.5 text-sky-400" />
-              Su Çəni Səviyyəsi
-            </span>
+      {/* Live Process Values */}
+      <div className="p-2.5 border-b border-[#394550] space-y-2 shrink-0">
+        {/* Water Tank Level TK-101 */}
+        <div className="bg-[#262F38] border border-[#394550] p-2">
+          <div className="flex items-center justify-between text-[11px] mb-1.5">
+            <span className="text-[#9AA7B2] font-medium">Water Tank (TK-101)</span>
             <span
-              className={`font-mono font-bold ${
+              className={`font-mono font-semibold tabular-nums ${
                 metrics.waterLevel < 20
-                  ? 'text-red-400'
+                  ? 'text-[#E87A7A]'
                   : metrics.waterLevel < 35
-                    ? 'text-amber-300'
-                    : 'text-sky-300'
+                    ? 'text-[#E6B55C]'
+                    : 'text-[#E0E6EB]'
               }`}
             >
-              {metrics.waterLevel.toFixed(0)}%
+              {metrics.waterLevel.toFixed(1)} %
             </span>
           </div>
-          <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+          <div className="h-2 w-full bg-[#171C22] border border-[#394550]">
             <div
               className={`h-full transition-all duration-150 ${waterBarColor}`}
               style={{ width: `${Math.max(0, Math.min(100, metrics.waterLevel))}%` }}
@@ -51,73 +50,61 @@ export const TelemetrySidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Temperatures & Conveyor Speed Grid */}
-        <div className="grid grid-cols-2 gap-1.5 text-xs">
-          <div className="bg-slate-900/90 border border-slate-800 rounded p-2">
-            <div className="flex items-center gap-1 text-[10px] text-slate-400">
-              <Thermometer className="w-3 h-3 text-sky-400" />
-              Yuma İstiliyi
-            </div>
-            <div className="font-mono font-semibold text-sm text-sky-300 mt-0.5">
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.washTemp.toFixed(1)}°C`}
+        {/* Temperatures & Belt Speed Table Grid */}
+        <div className="grid grid-cols-2 border border-[#394550] bg-[#262F38]">
+          <div className="p-2 border-b border-r border-[#394550]">
+            <div className="text-[10px] text-[#9AA7B2]">Yuma / Wash (S10)</div>
+            <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.washTemp.toFixed(1)} °C`}
             </div>
           </div>
 
-          <div className="bg-slate-900/90 border border-slate-800 rounded p-2">
-            <div className="flex items-center gap-1 text-[10px] text-slate-400">
-              <Thermometer className="w-3 h-3 text-cyan-400" />
-              Yaxalama İstiliyi
-            </div>
-            <div className="font-mono font-semibold text-sm text-cyan-300 mt-0.5">
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.rinseTemp.toFixed(1)}°C`}
+          <div className="p-2 border-b border-[#394550]">
+            <div className="text-[10px] text-[#9AA7B2]">Durulama / Rinse (S11)</div>
+            <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.rinseTemp.toFixed(1)} °C`}
             </div>
           </div>
 
-          <div className="bg-slate-900/90 border border-slate-800 rounded p-2">
-            <div className="flex items-center gap-1 text-[10px] text-slate-400">
-              <Thermometer className="w-3 h-3 text-orange-400" />
-              Qurutma İstiliyi
-            </div>
+          <div className="p-2 border-r border-[#394550]">
+            <div className="text-[10px] text-[#9AA7B2]">Qurutma / Dry (S12)</div>
             <div
-              className={`font-mono font-semibold text-sm mt-0.5 ${
+              className={`font-mono text-[13px] font-semibold mt-0.5 tabular-nums ${
                 faults.heaterOverheating || metrics.dryTemp >= 90
-                  ? 'text-red-400'
-                  : 'text-orange-300'
+                  ? 'text-[#E87A7A]'
+                  : 'text-[#E0E6EB]'
               }`}
             >
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.dryTemp.toFixed(1)}°C`}
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.dryTemp.toFixed(1)} °C`}
             </div>
           </div>
 
-          <div className="bg-slate-900/90 border border-slate-800 rounded p-2">
-            <div className="flex items-center gap-1 text-[10px] text-slate-400">
-              <Gauge className="w-3 h-3 text-emerald-400" />
-              Konveyer Sürəti
-            </div>
-            <div className="font-mono font-semibold text-sm text-emerald-300 mt-0.5">
-              {actuators.conveyorMotor ? `${config.conveyorSpeed.toFixed(1)} m/s` : 'Dayanıb'}
+          <div className="p-2">
+            <div className="text-[10px] text-[#9AA7B2]">Conveyor (M-001)</div>
+            <div className="font-mono text-[13px] font-semibold text-[#E0E6EB] mt-0.5 tabular-nums">
+              {actuators.conveyorMotor ? `${config.conveyorSpeed.toFixed(2)} m/s` : '0.00 m/s'}
             </div>
           </div>
         </div>
 
-        {/* Clean 2-Tab Switch (No clutter!) */}
-        <div className="grid grid-cols-2 gap-1 bg-slate-900/90 p-1 rounded-md border border-slate-800 text-xs font-semibold">
+        {/* I/O Table Selector */}
+        <div className="grid grid-cols-2 border border-[#394550] divide-x divide-[#394550]">
           <button
             onClick={() => setSection('actuators')}
-            className={`py-1.5 rounded transition-colors ${
+            className={`py-1.5 text-[11px] font-semibold transition-colors ${
               section === 'actuators'
-                ? 'bg-cyan-500/20 text-cyan-200'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
             Mexanizmlər (8)
           </button>
           <button
             onClick={() => setSection('sensors')}
-            className={`py-1.5 rounded transition-colors ${
+            className={`py-1.5 text-[11px] font-semibold transition-colors ${
               section === 'sensors'
-                ? 'bg-cyan-500/20 text-cyan-200'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
             }`}
           >
             Sensorlar (13)
@@ -125,8 +112,8 @@ export const TelemetrySidebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Scrollable I/O Telemetry Body */}
-      <div className="flex-1 overflow-y-auto p-3">
+      {/* Scrollable I/O Table Area */}
+      <div className="flex-1 overflow-y-auto p-2.5">
         {section === 'actuators' ? <ActuatorPanel /> : <SensorPanel />}
       </div>
     </aside>

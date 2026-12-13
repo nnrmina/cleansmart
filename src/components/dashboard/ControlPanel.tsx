@@ -1,16 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  ChevronDown,
-  ChevronRight,
   Droplets,
-  Gauge,
-  Layers,
   OctagonAlert,
   Pause,
   Play,
   RotateCcw,
   ShieldCheck,
-  Sliders,
   Square,
 } from 'lucide-react';
 import { isActiveProcessState } from '../../simulation/StateMachine';
@@ -29,8 +24,7 @@ export const ControlPanel: React.FC = () => {
   const releaseEmergencyStop = useSimulationStore((s) => s.releaseEmergencyStop);
   const refillWater = useSimulationStore((s) => s.refillWater);
   const updateConfig = useSimulationStore((s) => s.updateConfig);
-
-  const [showSettings, setShowSettings] = useState(false);
+  const selectRecipe = useSimulationStore((s) => s.selectRecipe);
 
   const isRunning = isActiveProcessState(snapshot.state);
   const isPaused = snapshot.state === 'PAUSED';
@@ -38,57 +32,52 @@ export const ControlPanel: React.FC = () => {
   const isError = snapshot.state === 'ERROR';
 
   return (
-    <aside className="w-60 shrink-0 bg-[#10161f] border-r border-slate-800 flex flex-col overflow-y-auto">
-      {/* Main Operator Controls */}
-      <div className="p-3.5 border-b border-slate-800 space-y-2.5">
-        <div>
-          <h2 className="text-xs font-bold text-white">İdarəetmə Paneli</h2>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            Xətti buradan başladın və idarə edin
-          </p>
-        </div>
+    <aside className="w-[238px] shrink-0 bg-[#222A32] border-r border-[#394550] flex flex-col overflow-y-auto text-xs select-none">
+      {/* Section Header */}
+      <div className="px-3 py-2 bg-[#1C232A] border-b border-[#394550] flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
+          İdarəetmə / Control
+        </span>
+        <span className="font-mono text-[10px] text-[#9AA7B2]">OP-01</span>
+      </div>
 
-        {/* Primary Big Start / Resume Button */}
-        {isPaused ? (
-          <button
-            onClick={resume}
-            disabled={isEStop}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-800 disabled:text-slate-500 text-white transition-colors shadow-md shadow-cyan-600/20"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            DAVAM ET
-          </button>
-        ) : (
-          <button
-            onClick={start}
-            disabled={isRunning || isEStop || isError}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white transition-colors shadow-md shadow-emerald-600/25"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            {isRunning ? 'İŞLƏYİR...' : 'BAŞLAT'}
-          </button>
-        )}
+      {/* Primary Machine Controls */}
+      <div className="p-2.5 border-b border-[#394550] space-y-1.5">
+        <button
+          onClick={start}
+          disabled={isRunning || isEStop || isError}
+          className="w-full py-2 px-3 bg-[#245A3E] hover:bg-[#2C6D4B] disabled:bg-[#262F38] disabled:text-[#6E7D8A] border border-[#389E68] disabled:border-[#394550] text-[#E0E6EB] font-semibold text-xs tracking-wide uppercase flex items-center justify-center gap-2 transition-colors"
+        >
+          <Play className="w-3.5 h-3.5 fill-current" />
+          <span>START</span>
+        </button>
 
-        {/* Secondary Controls Row */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={pause}
             disabled={!isRunning}
-            title="Prosesi müvəqqəti saxla"
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-md text-[11px] font-semibold bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 disabled:opacity-35 text-amber-200 transition-colors"
+            className="py-1.5 px-2 bg-[#262F38] hover:bg-[#332818] border border-[#394550] hover:border-[#C98E2C] disabled:opacity-40 disabled:hover:bg-[#262F38] disabled:hover:border-[#394550] text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
-            <Pause className="w-3.5 h-3.5" />
-            Fasilə
+            <Pause className="w-3 h-3" />
+            <span>PAUSE</span>
+          </button>
+
+          <button
+            onClick={resume}
+            disabled={!isPaused || isEStop}
+            className="py-1.5 px-2 bg-[#262F38] hover:bg-[#1D2D3D] border border-[#394550] hover:border-[#3E7FB8] disabled:opacity-40 disabled:hover:bg-[#262F38] disabled:hover:border-[#394550] text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <Play className="w-3 h-3" />
+            <span>RESUME</span>
           </button>
 
           <button
             onClick={stop}
             disabled={snapshot.state === 'IDLE' || isEStop}
-            title="Xətti nəzarətli şəkildə dayandır"
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-35 text-slate-200 transition-colors"
+            className="py-1.5 px-2 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] disabled:opacity-40 text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
-            <Square className="w-3.5 h-3.5 fill-current" />
-            Dayandır
+            <Square className="w-3 h-3 fill-current" />
+            <span>STOP</span>
           </button>
 
           <button
@@ -96,106 +85,63 @@ export const ControlPanel: React.FC = () => {
             disabled={snapshot.faults.emergencyStop}
             title={
               snapshot.faults.emergencyStop
-                ? 'Əvvəlcə Təcili Dayanma kilidini açın'
-                : 'Xətaları təmizlə və başlanğıca qaytar'
+                ? 'Release E-Stop latch before resetting'
+                : 'Reset faults and return to IDLE'
             }
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-md text-[11px] font-semibold bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 disabled:opacity-35 text-blue-200 transition-colors"
+            className="py-1.5 px-2 bg-[#262F38] hover:bg-[#1D2D3D] border border-[#394550] hover:border-[#3E7FB8] disabled:opacity-40 text-[#E0E6EB] font-semibold text-[11px] uppercase flex items-center justify-center gap-1.5 transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Sıfırla
+            <RotateCcw className="w-3 h-3" />
+            <span>RESET</span>
           </button>
         </div>
 
-        {/* Emergency Stop Section */}
-        <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+        {/* Hardwired Emergency Stop */}
+        <div className="pt-1.5 border-t border-[#394550] space-y-1.5">
           <button
             onClick={triggerEmergencyStop}
-            className={`w-full py-2.5 px-3 rounded-lg text-xs font-bold tracking-wide uppercase flex items-center justify-center gap-2 border-2 transition-all ${
+            className={`w-full py-2 px-3 border font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition-colors ${
               isEStop
-                ? 'bg-red-700 border-red-400 text-white shadow-lg shadow-red-600/30 animate-pulse'
-                : 'bg-red-600/90 hover:bg-red-500 border-red-400/70 text-white'
+                ? 'bg-[#7A2024] border-[#E05252] text-white'
+                : 'bg-[#5A1E22] hover:bg-[#6E2328] border-[#C94444] text-[#F5D5D5]'
             }`}
           >
             <OctagonAlert className="w-4 h-4" />
-            TƏCİLİ DAYANMA
+            <span>EMERGENCY STOP</span>
           </button>
-          <p className="text-[10px] text-slate-400 text-center">
-            Təhlükə zamanı bütün sistemi dərhal kəsir
-          </p>
 
           {snapshot.faults.emergencyStop && (
             <button
               onClick={releaseEmergencyStop}
-              className="w-full py-1.5 px-2 rounded-md text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-1.5 px-2 bg-[#332818] hover:bg-[#3F311D] border border-[#C98E2C] text-[#E6B55C] text-[11px] font-semibold uppercase flex items-center justify-center gap-1.5 transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              E-Stop Kilidini Aç
+              <span>Release E-Stop Latch</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Operation Mode Selector: Sequential vs Parallel 3-Chamber */}
-      <div className="p-3.5 border-b border-slate-800 space-y-2">
+      {/* Simulation Speed & Line Mode */}
+      <div className="p-2.5 border-b border-[#394550] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
-            İstehsal Rejimi
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
+            Simulation Speed
           </span>
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            disabled={isRunning}
-            onClick={() => updateConfig({ operationMode: 'SEQUENTIAL' })}
-            className={`py-1.5 px-2 rounded-md text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
-              snapshot.config.operationMode === 'SEQUENTIAL'
-                ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Ardıcıl (1x)
-          </button>
-          <button
-            disabled={isRunning}
-            onClick={() => updateConfig({ operationMode: 'PARALLEL' })}
-            className={`py-1.5 px-2 rounded-md text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
-              snapshot.config.operationMode === 'PARALLEL'
-                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Paralel (3x)
-          </button>
-        </div>
-        <p className="text-[10px] text-slate-400">
-          {snapshot.config.operationMode === 'PARALLEL'
-            ? 'Eyni anda 3 kamerada 3 detal paralel emal olunur.'
-            : 'Hər detal tək-tək Yuma → Yaxalama → Qurutma keçir.'}
-        </p>
-      </div>
-
-      {/* Simulation Speed Selector */}
-      <div className="p-3.5 border-b border-slate-800 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-            <Gauge className="w-3.5 h-3.5 text-cyan-400" />
-            Simulyasiya Sürəti
-          </span>
-          <span className="text-[10px] font-mono text-cyan-300">
+          <span className="font-mono text-[11px] text-[#E0E6EB]">
             {snapshot.config.simulationSpeed}x
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 border border-[#394550] divide-x divide-[#394550]">
           {SPEED_OPTIONS.map((spd) => {
             const active = snapshot.config.simulationSpeed === spd;
             return (
               <button
                 key={spd}
                 onClick={() => updateConfig({ simulationSpeed: spd })}
-                className={`py-1.5 rounded-md text-xs font-mono font-semibold border transition-colors ${
+                className={`py-1 font-mono text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                    : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
+                    ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                    : 'bg-[#262F38] text-[#9AA7B2] hover:bg-[#2E3843] hover:text-[#E0E6EB]'
                 }`}
               >
                 {spd}x
@@ -203,129 +149,150 @@ export const ControlPanel: React.FC = () => {
             );
           })}
         </div>
-        <p className="text-[10px] text-slate-400">
-          Tam prosesi tez görmək üçün <strong>2x</strong> və ya <strong>5x</strong> seçin.
-        </p>
+
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
+            Line Mode
+          </span>
+          <span className="font-mono text-[10px] text-[#9AA7B2]">
+            {snapshot.config.operationMode}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 border border-[#394550] divide-x divide-[#394550]">
+          <button
+            disabled={isRunning}
+            onClick={() => updateConfig({ operationMode: 'SEQUENTIAL' })}
+            className={`py-1 text-[11px] font-semibold disabled:opacity-50 transition-colors ${
+              snapshot.config.operationMode === 'SEQUENTIAL'
+                ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
+            }`}
+          >
+            SEQ (1x)
+          </button>
+          <button
+            disabled={isRunning}
+            onClick={() => updateConfig({ operationMode: 'PARALLEL' })}
+            className={`py-1 text-[11px] font-semibold disabled:opacity-50 transition-colors ${
+              snapshot.config.operationMode === 'PARALLEL'
+                ? 'bg-[#1C3026] text-[#66C792]'
+                : 'bg-[#262F38] text-[#9AA7B2] hover:text-[#E0E6EB]'
+            }`}
+          >
+            PAR (3x)
+          </button>
+        </div>
       </div>
 
-      {/* Collapsible Recipe & Timer Settings (Clean by default!) */}
-      <div className="p-3.5 flex-1">
+      {/* Recipe & Process Configuration */}
+      <div className="p-2.5 space-y-2 flex-1">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B2]">
+            Recipe Configuration
+          </span>
+          <span className="font-mono text-[10px] text-[#9AA7B2]">
+            Σ{' '}
+            {snapshot.config.washDuration +
+              snapshot.config.rinseDuration +
+              snapshot.config.dryDuration}
+            s
+          </span>
+        </div>
+
+        <select
+          disabled={isRunning}
+          value={snapshot.config.activeRecipeId}
+          onChange={(e) => selectRecipe(e.target.value)}
+          className="w-full bg-[#262F38] border border-[#394550] px-2 py-1 text-[11px] text-[#E0E6EB] focus:outline-none focus:border-[#3E7FB8] disabled:opacity-50"
+        >
+          {snapshot.recipes.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Stage Durations */}
+        <div className="grid grid-cols-3 border border-[#394550] divide-x divide-[#394550] bg-[#262F38]">
+          <label className="p-1.5 text-center">
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">Yuma (s)</span>
+            <input
+              type="number"
+              min={2}
+              max={60}
+              value={snapshot.config.washDuration}
+              disabled={isRunning}
+              onChange={(e) => updateConfig({ washDuration: Number(e.target.value) })}
+              className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-[#E0E6EB] focus:outline-none disabled:opacity-50"
+            />
+          </label>
+          <label className="p-1.5 text-center">
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">Durulama</span>
+            <input
+              type="number"
+              min={2}
+              max={60}
+              value={snapshot.config.rinseDuration}
+              disabled={isRunning}
+              onChange={(e) => updateConfig({ rinseDuration: Number(e.target.value) })}
+              className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-[#E0E6EB] focus:outline-none disabled:opacity-50"
+            />
+          </label>
+          <label className="p-1.5 text-center">
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">Qurutma</span>
+            <input
+              type="number"
+              min={2}
+              max={60}
+              value={snapshot.config.dryDuration}
+              disabled={isRunning}
+              onChange={(e) => updateConfig({ dryDuration: Number(e.target.value) })}
+              className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-[#E0E6EB] focus:outline-none disabled:opacity-50"
+            />
+          </label>
+        </div>
+
+        {/* Batch Count & Conveyor Speed */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <label className="bg-[#262F38] border border-[#394550] p-1.5">
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">Batch Qty</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={snapshot.config.targetPartCount}
+              disabled={isRunning}
+              onChange={(e) => updateConfig({ targetPartCount: Number(e.target.value) })}
+              className="w-full mt-0.5 bg-transparent font-mono text-xs text-[#E0E6EB] focus:outline-none disabled:opacity-50"
+            />
+          </label>
+          <label className="bg-[#262F38] border border-[#394550] p-1.5">
+            <span className="block text-[9px] uppercase text-[#9AA7B2]">M-001 (m/s)</span>
+            <input
+              type="number"
+              min={0.4}
+              max={4.0}
+              step={0.1}
+              value={snapshot.config.conveyorSpeed}
+              onChange={(e) => updateConfig({ conveyorSpeed: Number(e.target.value) })}
+              className="w-full mt-0.5 bg-transparent font-mono text-xs text-[#E0E6EB] focus:outline-none"
+            />
+          </label>
+        </div>
+
+        {/* Utility Refill */}
         <button
-          onClick={() => setShowSettings((prev) => !prev)}
-          className="w-full flex items-center justify-between py-1.5 px-2 rounded-md bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 text-xs font-semibold text-slate-200 transition-colors"
+          onClick={refillWater}
+          className="w-full py-1.5 px-2 bg-[#262F38] hover:bg-[#1D2D3D] border border-[#394550] hover:border-[#3E7FB8] text-[#E0E6EB] text-[11px] font-medium flex items-center justify-between transition-colors"
         >
           <span className="flex items-center gap-1.5">
-            <Sliders className="w-3.5 h-3.5 text-cyan-400" />
-            Proses Tənzimləmələri
+            <Droplets className="w-3.5 h-3.5 text-[#559CD6]" />
+            <span>Refill Tank TK-101</span>
           </span>
-          {showSettings ? (
-            <ChevronDown className="w-4 h-4 text-slate-400" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-slate-400" />
-          )}
+          <span className="font-mono text-[#9AA7B2]">
+            {snapshot.metrics.waterLevel.toFixed(0)}%
+          </span>
         </button>
-
-        {showSettings && (
-          <div className="mt-3 space-y-3 text-xs">
-            {/* Batch Component Count */}
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-slate-400">Detal sayı (partiya)</span>
-                <span className="font-mono text-cyan-300 font-semibold">
-                  {snapshot.config.targetPartCount} ədəd
-                </span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                step={1}
-                value={snapshot.config.targetPartCount}
-                disabled={isRunning}
-                onChange={(e) => updateConfig({ targetPartCount: Number(e.target.value) })}
-                className="w-full accent-cyan-400 cursor-pointer disabled:opacity-40"
-              />
-            </div>
-
-            {/* Conveyor Speed */}
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-slate-400">Konveyer sürəti</span>
-                <span className="font-mono text-cyan-300 font-semibold">
-                  {snapshot.config.conveyorSpeed.toFixed(1)} m/san
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.5}
-                max={3.5}
-                step={0.1}
-                value={snapshot.config.conveyorSpeed}
-                onChange={(e) => updateConfig({ conveyorSpeed: Number(e.target.value) })}
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-            </div>
-
-            {/* Stage Timer Configuration */}
-            <div className="space-y-1.5 pt-1 border-t border-slate-800">
-              <div className="text-[11px] text-slate-400">
-                Mərhələ müddətləri (Cəmi{' '}
-                {snapshot.config.washDuration +
-                  snapshot.config.rinseDuration +
-                  snapshot.config.dryDuration}{' '}
-                san)
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                <label className="bg-slate-900/90 border border-slate-800 rounded p-1.5 text-center">
-                  <span className="block text-[10px] text-sky-400">Yuma</span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={60}
-                    value={snapshot.config.washDuration}
-                    disabled={isRunning}
-                    onChange={(e) => updateConfig({ washDuration: Number(e.target.value) })}
-                    className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-white focus:outline-none disabled:opacity-50"
-                  />
-                </label>
-                <label className="bg-slate-900/90 border border-slate-800 rounded p-1.5 text-center">
-                  <span className="block text-[10px] text-cyan-400">Yaxala</span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={60}
-                    value={snapshot.config.rinseDuration}
-                    disabled={isRunning}
-                    onChange={(e) => updateConfig({ rinseDuration: Number(e.target.value) })}
-                    className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-white focus:outline-none disabled:opacity-50"
-                  />
-                </label>
-                <label className="bg-slate-900/90 border border-slate-800 rounded p-1.5 text-center">
-                  <span className="block text-[10px] text-orange-400">Qurut</span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={60}
-                    value={snapshot.config.dryDuration}
-                    disabled={isRunning}
-                    onChange={(e) => updateConfig({ dryDuration: Number(e.target.value) })}
-                    className="w-full mt-0.5 bg-transparent text-center font-mono text-xs text-white focus:outline-none disabled:opacity-50"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Refill Water Tank */}
-            <button
-              onClick={refillWater}
-              className="w-full py-2 px-2 rounded-md text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Droplets className="w-3.5 h-3.5" />
-              Su Çənini Doldur ({snapshot.metrics.waterLevel.toFixed(0)}%)
-            </button>
-          </div>
-        )}
       </div>
     </aside>
   );

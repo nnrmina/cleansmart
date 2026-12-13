@@ -3,12 +3,29 @@ import { SimulationEngine } from '../simulation/SimulationEngine';
 import {
   CameraPreset,
   FaultType,
+  MaintenanceEquipmentId,
   ProcessConfig,
+  ProcessRecipe,
+  RecipeValidationResult,
   SelectedEquipment,
+  SensorHealthMode,
+  SensorId,
   SimulationSnapshot,
 } from '../types/simulation';
+import { getBrowserStorage } from '../utils/persistence';
 
-export type ActiveTab = 'timeline' | 'pid' | 'analytics' | 'faults' | 'logs' | 'validation';
+export type ActiveTab =
+  | 'timeline'
+  | 'trends'
+  | 'pid'
+  | 'recipes'
+  | 'diagnostics'
+  | 'maintenance'
+  | 'history'
+  | 'analytics'
+  | 'faults'
+  | 'logs'
+  | 'validation';
 
 interface SimulationStore {
   engine: SimulationEngine;
@@ -36,6 +53,19 @@ interface SimulationStore {
   acknowledgeFaults: () => void;
   refillWater: () => void;
   updateConfig: (partial: Partial<ProcessConfig>) => void;
+  updateConfigStrict: (partial: Partial<ProcessConfig>) => RecipeValidationResult;
+
+  // Phase 2–5 engine actions
+  saveRecipe: (
+    recipe: Omit<ProcessRecipe, 'id'> & { id?: string }
+  ) => { result: RecipeValidationResult; recipe?: ProcessRecipe };
+  selectRecipe: (recipeId: string) => RecipeValidationResult;
+  duplicateRecipe: (recipeId: string) => ProcessRecipe | null;
+  deleteRecipe: (recipeId: string) => boolean;
+  setSensorHealth: (sensorId: SensorId, mode: SensorHealthMode) => void;
+  resetAllSensorHealth: () => void;
+  recordMaintenance: (equipmentId: MaintenanceEquipmentId) => void;
+  clearProductionHistory: () => void;
 
   // UI / Camera actions
   setCameraPreset: (preset: CameraPreset) => void;
@@ -48,7 +78,7 @@ interface SimulationStore {
   setTourActive: (active: boolean) => void;
 }
 
-const singletonEngine = new SimulationEngine();
+const singletonEngine = new SimulationEngine(undefined, { storage: getBrowserStorage() });
 
 export const useSimulationStore = create<SimulationStore>((set, get) => ({
   engine: singletonEngine,
@@ -138,6 +168,65 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   updateConfig: (partial: Partial<ProcessConfig>) => {
     const engine = get().engine;
     engine.updateConfig(partial);
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  updateConfigStrict: (partial: Partial<ProcessConfig>) => {
+    const engine = get().engine;
+    const res = engine.updateConfigStrict(partial);
+    set({ snapshot: engine.getSnapshot() });
+    return res;
+  },
+
+  saveRecipe: (recipe) => {
+    const engine = get().engine;
+    const out = engine.saveRecipe(recipe);
+    set({ snapshot: engine.getSnapshot() });
+    return out;
+  },
+
+  selectRecipe: (recipeId) => {
+    const engine = get().engine;
+    const res = engine.selectRecipe(recipeId);
+    set({ snapshot: engine.getSnapshot() });
+    return res;
+  },
+
+  duplicateRecipe: (recipeId) => {
+    const engine = get().engine;
+    const dup = engine.duplicateRecipe(recipeId);
+    set({ snapshot: engine.getSnapshot() });
+    return dup;
+  },
+
+  deleteRecipe: (recipeId) => {
+    const engine = get().engine;
+    const ok = engine.deleteRecipe(recipeId);
+    set({ snapshot: engine.getSnapshot() });
+    return ok;
+  },
+
+  setSensorHealth: (sensorId, mode) => {
+    const engine = get().engine;
+    engine.setSensorHealth(sensorId, mode);
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  resetAllSensorHealth: () => {
+    const engine = get().engine;
+    engine.resetAllSensorHealth();
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  recordMaintenance: (equipmentId) => {
+    const engine = get().engine;
+    engine.recordMaintenance(equipmentId);
+    set({ snapshot: engine.getSnapshot() });
+  },
+
+  clearProductionHistory: () => {
+    const engine = get().engine;
+    engine.clearProductionHistory();
     set({ snapshot: engine.getSnapshot() });
   },
 

@@ -33,12 +33,55 @@ export function buildEventLogsCSV(logs: EventLogEntry[]): string {
   return [headers, ...rows].map((row) => row.map(escapeCSV).join(',')).join('\n');
 }
 
+export function buildProductionHistoryCSV(history: CycleRecord[]): string {
+  const headers = [
+    'Cycle #',
+    'Part Serial',
+    'Recipe',
+    'Status',
+    'Wash Time (s)',
+    'Rinse Time (s)',
+    'Dry Time (s)',
+    'Cycle Duration (s)',
+    'Peak Wash Temp (C)',
+    'Peak Rinse Temp (C)',
+    'Peak Dry Temp (C)',
+    'Final Cleanliness (%)',
+    'Final Wetness (%)',
+    'Completed Sim Time',
+    'Wall Time',
+    'Fault Reason',
+  ];
+
+  const rows = history.map((c) => [
+    c.cycleNumber,
+    c.partSerial,
+    c.recipeName,
+    c.status,
+    c.washTime.toFixed(2),
+    c.rinseTime.toFixed(2),
+    c.dryTime.toFixed(2),
+    c.totalDuration.toFixed(2),
+    (c.peakWashTemp ?? 0).toFixed(1),
+    (c.peakRinseTemp ?? 0).toFixed(1),
+    c.peakDryTemp.toFixed(1),
+    (c.finalCleanliness ?? 0).toFixed(1),
+    (c.finalWetness ?? 0).toFixed(1),
+    formatSimTime(c.completedAtSimTime),
+    c.completedAtWallTime ?? '',
+    c.faultReason ?? '',
+  ]);
+
+  return [headers, ...rows].map((row) => row.map(escapeCSV).join(',')).join('\n');
+}
+
 export function buildStatisticsCSV(stats: ProductionStats): string {
   const summaryRows = [
     ['Metric', 'Value'],
     ['Total Processed Parts', stats.processedParts],
     ['Successful Cycles', stats.successfulCycles],
     ['Failed Cycles', stats.failedCycles],
+    ['OEE (%)', stats.oee.oeePct.toFixed(1)],
     ['Total Production Time (s)', stats.totalProductionTime.toFixed(2)],
     ['Average Cycle Duration (s)', stats.averageCycleDuration.toFixed(2)],
     ['Average Washing Time (s)', stats.averageWashTime.toFixed(2)],
@@ -46,34 +89,10 @@ export function buildStatisticsCSV(stats: ProductionStats): string {
     ['Average Drying Time (s)', stats.averageDryTime.toFixed(2)],
     ['Production Efficiency (%)', stats.efficiencyPercent.toFixed(1)],
     ['Machine Downtime (s)', stats.downtimeSeconds.toFixed(2)],
-    [],
-    [
-      'Cycle #',
-      'Part Serial',
-      'Status',
-      'Wash Time (s)',
-      'Rinse Time (s)',
-      'Dry Time (s)',
-      'Total Duration (s)',
-      'Peak Dry Temp (C)',
-      'Completed Sim Time',
-      'Fault Reason',
-    ],
-    ...stats.history.map((c: CycleRecord) => [
-      c.cycleNumber,
-      c.partSerial,
-      c.status,
-      c.washTime.toFixed(2),
-      c.rinseTime.toFixed(2),
-      c.dryTime.toFixed(2),
-      c.totalDuration.toFixed(2),
-      c.peakDryTemp.toFixed(1),
-      formatSimTime(c.completedAtSimTime),
-      c.faultReason ?? '',
-    ]),
   ];
 
-  return summaryRows.map((row) => row.map(escapeCSV).join(',')).join('\n');
+  const summaryCSV = summaryRows.map((row) => row.map(escapeCSV).join(',')).join('\n');
+  return `${summaryCSV}\n\n${buildProductionHistoryCSV(stats.history)}`;
 }
 
 export function exportEventLogsCSV(logs: EventLogEntry[]): void {
@@ -84,4 +103,9 @@ export function exportEventLogsCSV(logs: EventLogEntry[]): void {
 export function exportStatisticsCSV(stats: ProductionStats): void {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   triggerDownload(`smartclean-production-stats-${stamp}.csv`, buildStatisticsCSV(stats));
+}
+
+export function exportProductionHistoryCSV(history: CycleRecord[]): void {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  triggerDownload(`smartclean-production-history-${stamp}.csv`, buildProductionHistoryCSV(history));
 }

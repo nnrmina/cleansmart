@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, PlayCircle, ShieldCheck, XCircle } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { runAllValidationTests, ValidationCaseResult } from '../../simulation/validationSuite';
 
 export const ValidationPanel: React.FC = () => {
@@ -20,33 +20,32 @@ export const ValidationPanel: React.FC = () => {
   const allPassed = results.length > 0 && passedCount === results.length;
 
   return (
-    <div className="h-full flex flex-col gap-2 px-4 py-2 overflow-hidden">
+    <div className="h-full flex flex-col gap-1.5 px-3 py-2 overflow-hidden bg-[#171C22] text-xs">
       <div className="flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
-            <ShieldCheck className="w-4 h-4" />
-            Avtomatik Mühəndislik və Təhlükəsizlik Testləri
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
+            Engineering Validation & Interlock Test Suite
           </span>
           <span
-            className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${
+            className={`px-2 py-0.5 font-mono text-[10px] font-bold border ${
               allPassed
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : 'bg-red-500/20 text-red-300 border-red-500/50'
+                ? 'bg-[#1C3026] text-[#66C792] border-[#389E68]'
+                : 'bg-[#361E20] text-[#E87A7A] border-[#C94444]'
             }`}
           >
-            {passedCount}/{results.length} KEÇDİ
+            {passedCount}/{results.length} PASSED
           </span>
           {lastRunAt && (
-            <span className="text-[10px] font-mono text-slate-500">Son yoxlama: {lastRunAt}</span>
+            <span className="text-[10px] font-mono text-[#9AA7B2]">Last Run: {lastRunAt}</span>
           )}
         </div>
 
         <button
           onClick={handleRun}
-          className="flex items-center gap-1.5 px-3 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/50 text-cyan-200 text-xs font-semibold transition-colors"
+          className="flex items-center gap-1 px-2.5 py-0.5 bg-[#1D2D3D] hover:bg-[#253A4F] border border-[#3E7FB8] text-[#E0E6EB] text-[10px] font-semibold"
         >
-          <PlayCircle className="w-3.5 h-3.5" />
-          12 Testi Yenidən Yoxla
+          <Play className="w-3 h-3" />
+          <span>Run {results.length || 20} Tests</span>
         </button>
       </div>
 
@@ -54,26 +53,30 @@ export const ValidationPanel: React.FC = () => {
         {results.map((r) => (
           <div
             key={r.id}
-            className={`flex items-start justify-between gap-2 px-2.5 py-1.5 rounded border text-[11px] ${
+            className={`flex items-start justify-between gap-2 px-2.5 py-1.5 border text-[11px] ${
               r.passed
-                ? 'bg-slate-900/80 border-emerald-500/30'
-                : 'bg-red-950/40 border-red-500/50'
+                ? 'bg-[#222A32] border-[#394550]'
+                : 'bg-[#361E20] border-[#C94444]'
             }`}
           >
-            <div className="flex items-start gap-2 min-w-0">
-              {r.passed ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-              ) : (
-                <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
-              )}
-              <div className="min-w-0">
-                <div className="font-semibold text-slate-100 truncate">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`px-1 py-0 font-mono text-[8.5px] font-bold border shrink-0 ${
+                    r.passed
+                      ? 'bg-[#1C3026] text-[#66C792] border-[#389E68]'
+                      : 'bg-[#5A1E22] text-white border-[#E05252]'
+                  }`}
+                >
+                  {r.passed ? 'PASS' : 'FAIL'}
+                </span>
+                <span className="font-semibold text-[#E0E6EB] truncate">
                   #{r.id} {r.name}
-                </div>
-                <div className="text-[10px] text-slate-400 leading-snug">{r.details}</div>
+                </span>
               </div>
+              <div className="text-[10px] text-[#9AA7B2] mt-0.5 leading-snug">{r.details}</div>
             </div>
-            <span className="font-mono text-[10px] text-slate-500 shrink-0">
+            <span className="font-mono text-[10px] text-[#9AA7B2] shrink-0 tabular-nums">
               {r.durationMs.toFixed(1)}ms
             </span>
           </div>

@@ -1,5 +1,7 @@
 import { SimulationEngine } from './SimulationEngine';
+import { validateRecipe } from './RecipeManager';
 import { ActuatorState } from '../types/simulation';
+import { createMemoryStorage } from '../utils/persistence';
 
 export interface ValidationCaseResult {
   id: number;
@@ -325,6 +327,176 @@ export const ENGINEERING_VALIDATION_TESTS: Array<{
       assert(snap.metrics.lastQcScan !== null && snap.metrics.lastQcScan.passed, 'QC scanner must record passing scan');
       assert(snap.stats.oee.oeePct > 50, `Expected healthy OEE, got ${snap.stats.oee.oeePct}`);
       return `Enerji: ${snap.metrics.energy.totalEnergyKwh.toFixed(4)} kWh, Su: ${snap.metrics.energy.totalWaterLiters.toFixed(1)} L, OEE: ${snap.stats.oee.oeePct.toFixed(1)}%, QC: KEÇDİ.`;
+    },
+  },
+  {
+    id: 13,
+    name: 'Resept Validasiyası, Yadda Saxlama, Seçmə və Kopyalama',
+    run: () => {
+      const storage = createMemoryStorage();
+      const engine = new SimulationEngine({ targetPartCount: 1 }, { storage });
+
+      // Unsafe recipe (dry temp 95°C >= 90°C cutoff, negative duration) must be rejected
+      const bad = validateRecipe({
+        name: 'Təhlükəli',
+        washDuration: -5,
+        washTargetTemp: 40,
+        rinseDuration: 6,
+        rinseTargetTemp: 25,
+        dryDuration: 8,
+        dryTargetTemp: 95,
+        conveyorSpeed: 1.5,
+      });
+      assert(!bad.valid && bad.errors.length >= 2, 'Unsafe recipe must be rejected with clear errors');
+
+      // Valid custom recipe save + duplicate + select
+      const saved = engine.saveRecipe({
+        name: 'Alüminium Xüsusi',
+        washDuration: 5,
+        washTargetTemp: 38,
+        rinseDuration: 4,
+        rinseTargetTemp: 24,
+        dryDuration: 5,
+        dryTargetTemp: 55,
+        conveyorSpeed: 2.0,
+      });
+      assert(saved.result.valid && Boolean(saved.recipe), 'Valid recipe failed to save');
+      const dup = engine.duplicateRecipe(saved.recipe!.id);
+      assert(dup !== null && dup.name.includes('Kopya'), 'Recipe duplication failed');
+      const sel = engine.selectRecipe(saved.recipe!.id);
+      assert(sel.valid, 'Selecting valid recipe failed');
+      const snap = engine.getSnapshot();
+      assert(snap.config.activeRecipeName === 'Alüminium Xüsusi' && snap.config.washDuration === 5, 'Active config did not reflect selected recipe');
+      return 'Təhlükəli resept rədd edildi; yeni resept yadda saxlandı, kopyalandı və aktivləşdirildi.';
+    },
+  },
+  {
+    id: 14,
+    name: 'Canlı Temperatur və Proses Trend Buferi',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1, simulationSpeed: 1 });
+      engine.start();
+      advanceUntilState(engine, 'COMPLETED', 60);
+      const trends = engine.getSnapshot().trends;
+      assert(trends.length >= 20, `Expected >=20 real trend samples, got ${trends.length}`);
+      const maxWash = Math.max(...trends.map((t) => t.washTemp));
+      const maxDry = Math.max(...trends.map((t) => t.dryTemp));
+      const maxPressure = Math.max(...trends.map((t) => t.pumpPressureBar));
+      const maxAirflow = Math.max(...trends.map((t) => t.airflowM3h));
+      assert(maxWash > 35 && maxDry > 50, `Expected realistic temp rises (wash=${maxWash}, dry=${maxDry})`);
+      assert(maxPressure > 3 && maxAirflow > 300, 'Expected real pump pressure & drying airflow peaks');
+      return `${trends.length} trend nümunəsi toplandı: Maks Yuma=${maxWash.toFixed(1)}°C, Qurutma=${maxDry.toFixed(1)}°C, Təzyiq=${maxPressure.toFixed(1)} bar.`;
+    },
+  },
+  {
+    id: 15,
+    name: 'Su Sərfiyyatı və Çən Səviyyəsi Dəqiqliyi',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1, simulationSpeed: 1 });
+      const initialLevel = engine.getSnapshot().metrics.waterLevel;
+      engine.start();
+      advanceUntilState(engine, 'COMPLETED', 60);
+      const finalSnap = engine.getSnapshot();
+      assert(finalSnap.metrics.waterLevel < initialLevel, 'Water tank level must decrease during wash/rinse');
+      assert(finalSnap.metrics.energy.totalWaterLiters > 1.5, 'Total water liters consumed must reflect flow');
+      return `Su səviyyəsi ${initialLevel.toFixed(1)}% → ${finalSnap.metrics.waterLevel.toFixed(1)}%, cəmi sərfiyyat ${finalSnap.metrics.energy.totalWaterLiters.toFixed(2)} L.`;
+    },
+  },
+  {
+    id: 16,
+    name: 'Sensor Siqnal İtkisi və Həddən Kənar Ölçüm Qoruması',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1 });
+      engine.start();
+      advanceUntilState(engine, 'DRYING', 40);
+      engine.setSensorHealth('dryTemp', 'SIGNAL_LOSS');
+      const snap = engine.getSnapshot();
+      assert(snap.state === 'ERROR', `Expected ERROR on dryTemp SIGNAL_LOSS, got ${snap.state}`);
+      assert(!snap.actuators.heatingElement, 'Heater must turn OFF immediately on dryTemp SIGNAL_LOSS');
+      assert(snap.sensors.dryTemp.value === null && snap.sensors.dryTemp.status === 'FAULT', 'dryTemp reading must show null/FAULT');
+
+      engine.reset();
+      engine.setSensorHealth('waterLevel', 'OUT_OF_RANGE');
+      assert(!engine.start(), 'Start must be blocked when waterLevel sensor is OUT_OF_RANGE');
+      assert(engine.getSnapshot().sensors.waterLevel.value === 185, 'Expected out-of-range reading (185%)');
+      return 'dryTemp SIGNAL_LOSS qızdırıcını dərhal söndürdü; waterLevel OUT_OF_RANGE startı blokladı.';
+    },
+  },
+  {
+    id: 17,
+    name: 'Donmuş Sensor Siqnalı (STUCK_SIGNAL) Aşkarlanması',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 1 });
+      engine.start();
+      advanceUntilState(engine, 'WASHING', 15);
+      const before = engine.getSnapshot().sensors.washTemp.rawValue;
+      engine.setSensorHealth('washTemp', 'STUCK_SIGNAL');
+      const snap = engine.getSnapshot();
+      assert(snap.state === 'ERROR', `Expected ERROR on washTemp STUCK_SIGNAL, got ${snap.state}`);
+      assert(!snap.actuators.washingPump, 'Wash pump must halt on stuck wash temperature sensor');
+      assert(snap.sensors.washTemp.value === before && snap.sensors.washTemp.health === 'STUCK_SIGNAL', 'Stuck sensor must freeze value and report STUCK_SIGNAL');
+      return `S10 Yuma Temp. ${before}°C dəyərində dondu (STUCK_SIGNAL), nasos təhlükəsiz dayandırıldı.`;
+    },
+  },
+  {
+    id: 18,
+    name: 'Yanlış / Təhlükəli Konfiqurasiyanın Rədd Edilməsi',
+    run: () => {
+      const engine = new SimulationEngine({ targetPartCount: 2 });
+      const prevSpeed = engine.getSnapshot().config.conveyorSpeed;
+      const res = engine.updateConfigStrict({
+        dryTargetTemp: 120,
+        conveyorSpeed: 12,
+        washDuration: 0,
+      });
+      assert(!res.valid && res.errors.length >= 3, 'Invalid config patch must be rejected');
+      assert(engine.getSnapshot().config.conveyorSpeed === prevSpeed, 'Active config must stay unchanged after rejected patch');
+      return `Yanlış parametrlər (${res.errors.length} xəta) bloklandı, mövcud konfiqurasiya qorundu.`;
+    },
+  },
+  {
+    id: 19,
+    name: 'İstehsal Tarixçəsinin LocalStorage Davamlılığı (Persistence)',
+    run: () => {
+      const storage = createMemoryStorage();
+      const engine1 = new SimulationEngine({ targetPartCount: 1 }, { storage });
+      engine1.start();
+      advanceUntilState(engine1, 'COMPLETED', 60);
+      assert(engine1.getSnapshot().stats.history.length === 1, 'Expected 1 cycle in first engine');
+
+      // Simulate browser page refresh by constructing a brand-new SimulationEngine with same storage
+      const engine2 = new SimulationEngine({ targetPartCount: 1 }, { storage });
+      const restored = engine2.getSnapshot().stats.history;
+      assert(restored.length === 1, `Expected 1 persisted cycle after reload, got ${restored.length}`);
+      assert(
+        restored[0].recipeName === 'Standart Polad' &&
+          restored[0].finalCleanliness === 100 &&
+          restored[0].finalWetness === 0,
+        'Persisted cycle record fields did not match'
+      );
+      return `Yeniləmə sonrası 1 tarixçə qeydi (${restored[0].partSerial} • ${restored[0].recipeName}) tam bərpa olundu.`;
+    },
+  },
+  {
+    id: 20,
+    name: 'Texniki Xidmət Sayğacları (İş Saatı, Xəta Sayı və Servis)',
+    run: () => {
+      const storage = createMemoryStorage();
+      const engine = new SimulationEngine({ targetPartCount: 1 }, { storage });
+      engine.start();
+      advanceUntilState(engine, 'COMPLETED', 60);
+      const afterCycle = engine.getSnapshot().maintenance;
+      assert(afterCycle.washingPump.operatingSeconds >= 9.5, 'Wash pump runtime must reflect ~10s wash');
+      assert(afterCycle.rinsingValve.operatingSeconds >= 5.5, 'Rinse valve runtime must reflect ~6s rinse');
+      assert(afterCycle.dryingFan.operatingSeconds >= 7.5, 'Drying fan runtime must reflect ~8s dry');
+      assert(afterCycle.heatingElement.operatingSeconds >= 7.5, 'Heater runtime must reflect ~8s dry');
+      assert(afterCycle.conveyorMotor.operatingSeconds > 5, 'Conveyor motor runtime must accumulate during transfers');
+
+      engine.injectFault('washingPumpFailure');
+      assert(engine.getSnapshot().maintenance.washingPump.faultCount === 1, 'Fault count must increment on pump failure');
+      engine.recordMaintenance('washingPump');
+      assert(engine.getSnapshot().maintenance.washingPump.faultCount === 0, 'Recording maintenance must reset fault count');
+      return `5 avadanlığın iş müddəti (Nasos=${afterCycle.washingPump.operatingSeconds.toFixed(1)}s, Qızdırıcı=${afterCycle.heatingElement.operatingSeconds.toFixed(1)}s) və xidmət qeydi təsdiqləndi.`;
     },
   },
 ];

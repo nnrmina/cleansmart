@@ -10,23 +10,29 @@
     height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #0b0f14;
-    color: #e2e8f0;
+    background-color: #171C22;
+    color: #E0E6EB;
+    font-feature-settings: 'tnum' on, 'lnum' on;
   }
 }
 
-/* Crisp thin industrial scrollbars */
+/* Restrained industrial scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0d131b;
+  background: #171C22;
 }
 ::-webkit-scrollbar-thumb {
-  background: #273446;
-  border-radius: 3px;
+  background: #394550;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4d66;
+  background: #4B5A68;
+}
+
+/* Crisp technical numeric inputs */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  opacity: 0.6;
 }

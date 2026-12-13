@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, Presentation, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { ActiveTab, useSimulationStore } from '../../store/simulationStore';
 import { CameraPreset } from '../../types/simulation';
 
@@ -13,43 +13,43 @@ interface TourStep {
 
 const TOUR_STEPS: TourStep[] = [
   {
-    title: '1/6 — SmartClean 3D Rəqəmsal Əkiz',
-    body: 'Bu xətt metal detalları avtomatik 3 mərhələdə (Yuma, Yaxalama, Qurutma) təmizləyir. Simulyasiya 2x sürətlə işə salındı — detalın hərəkətini izləyin.',
+    title: 'STEP 1/6 — Line Overview',
+    body: 'SmartClean 3D three-stage automated cleaning line (Yuma / Durulama / Qurutma). Simulation started at 2x speed.',
     camera: 'default',
     tab: 'timeline',
     durationMs: 7000,
   },
   {
-    title: '2/6 — Robot Yükləyici (RB-01) və Konveyer',
-    body: '6-oxlu sənaye robot qolu xam metal detalları götürüb konveyerə qoyur. 34 fırlanan rolik və optik sensorlar (S01–S08) hərəkəti dəqiq izləyir.',
+    title: 'STEP 2/6 — Loader RB-01 & Conveyor M-001',
+    body: '6-axis loader RB-01 feeds parts onto conveyor M-001. Optical gates S01–S08 track workpiece coordinates continuously.',
     camera: 'side',
     tab: 'pid',
     durationMs: 7000,
   },
   {
-    title: '3/6 — Məntəqə 1: Yüksək Təzyiqli Yuma (40°C)',
-    body: 'Yuma kamerasında 6 püskürdücü başlıq və P-101 nasosu 10 saniyə ərzində çirkli metal səthi təmizləyir. Arxadakı TK-101 çənində real su səviyyəsi görünür.',
+    title: 'STEP 3/6 — Station 1: Yuma / Washing (P-101)',
+    body: 'High-pressure pump P-101 sprays 40 °C solution from 6 nozzles for 10 s while ultrasonic sensor S09 monitors tank TK-101.',
     camera: 'washing',
     tab: 'pid',
     durationMs: 7500,
   },
   {
-    title: '4/6 — Məntəqə 2: Təmiz Su Yaxalama (25°C)',
-    body: 'Yuma nasosu söndükdən sonra SV-201 solenoid klapanı açılır və 6 saniyə incə təmiz su dumanı ilə detal durulanır. İki sistem təhlükəsizlik kilidi ilə ayrılıb.',
+    title: 'STEP 4/6 — Station 2: Durulama / Rinsing (SV-201)',
+    body: 'Solenoid valve SV-201 opens clean 25 °C mist spray for 6 s. Interlocked mutually exclusive with pump P-101 in SEQ mode.',
     camera: 'rinsing',
-    tab: 'timeline',
+    tab: 'trends',
     durationMs: 7000,
   },
   {
-    title: '5/6 — Məntəqə 3: Qurutma (60°C) və Lazer QC',
-    body: 'İki güclü ventilyator və qızdırıcı spirallar 8 saniyədə detalı tam qurudur. Çıxışdakı QC-401 Lazer Skaneri təmizlik və quruluğu yoxlayır.',
+    title: 'STEP 5/6 — Station 3: Qurutma / Drying (FN-301 / HT-301) & QC-401',
+    body: 'Blower FN-301 and 6 kW heater bank HT-301 dry parts at 60 °C for 8 s. Optical arch QC-401 verifies cleanliness and dryness.',
     camera: 'drying',
     tab: 'analytics',
     durationMs: 7500,
   },
   {
-    title: '6/6 — OEE, Enerji Analitikası və 10/10 Testlər',
-    body: 'Aşağı panellərdə canlı P&ID sxemi, OEE/kWh/Su/AZN analitikası, PDF hesabat, 9 qəza ssenarisi və 10 avtomatik mühəndislik testi hazırdır!',
+    title: 'STEP 6/6 — Diagnostics, Maintenance & 20 Validation Tests',
+    body: 'Bottom workbench provides live telemetry trends, P&ID, recipes, sensor diagnostics, maintenance counters, history, and 20 tests.',
     camera: 'default',
     tab: 'validation',
     durationMs: 8000,
@@ -102,62 +102,58 @@ export const PresentationTour: React.FC = () => {
   const current = TOUR_STEPS[stepIdx];
 
   return (
-    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl bg-[#0e1522]/95 backdrop-blur-md border border-cyan-400/60 rounded-xl shadow-2xl px-4 py-3 text-xs">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 text-cyan-300 font-bold text-sm">
-          <Presentation className="w-4 h-4 shrink-0" />
-          <span>{current.title}</span>
-        </div>
+    <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl bg-[#222A32] border border-[#3E7FB8] text-xs">
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#1C232A] border-b border-[#394550]">
+        <span className="font-mono font-semibold text-[#7CB5E8] text-[11px]">{current.title}</span>
         <button
           onClick={() => setTourActive(false)}
-          className="text-slate-400 hover:text-white p-0.5 rounded hover:bg-slate-800"
-          aria-label="Turu bağla"
+          className="text-[#9AA7B2] hover:text-[#E0E6EB] p-0.5"
+          aria-label="Close tour"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      <p className="text-slate-200 mt-1.5 leading-relaxed">{current.body}</p>
-
-      {/* Progress dots + controls */}
-      <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-800">
-        <div className="flex items-center gap-1.5">
-          {TOUR_STEPS.map((_, idx) => (
+      <div className="px-3 py-2">
+        <p className="text-[#E0E6EB] text-[11px] leading-relaxed">{current.body}</p>
+        <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#394550]">
+          <div className="flex items-center gap-1">
+            {TOUR_STEPS.map((_, idx) => (
+              <button
+                key={idx}
+                onClick={() => setStepIdx(idx)}
+                className={`h-1.5 transition-all ${
+                  idx === stepIdx ? 'w-5 bg-[#3E7FB8]' : 'w-2 bg-[#394550] hover:bg-[#4B5A68]'
+                }`}
+                aria-label={`Step ${idx + 1}`}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-1">
             <button
-              key={idx}
-              onClick={() => setStepIdx(idx)}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === stepIdx ? 'w-6 bg-cyan-400' : 'w-2 bg-slate-600 hover:bg-slate-400'
-              }`}
-              aria-label={`Addım ${idx + 1}`}
-            />
-          ))}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setAutoPlay((v) => !v)}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold"
-          >
-            {autoPlay ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            {autoPlay ? 'Avto: Açıq' : 'Avto: Dayanıb'}
-          </button>
-          <button
-            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-            disabled={stepIdx === 0}
-            className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() =>
-              stepIdx < TOUR_STEPS.length - 1 ? setStepIdx((i) => i + 1) : setTourActive(false)
-            }
-            className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold"
-          >
-            <span>{stepIdx < TOUR_STEPS.length - 1 ? 'Növbəti' : 'Bitir'}</span>
-            {stepIdx < TOUR_STEPS.length - 1 && <ChevronRight className="w-3.5 h-3.5" />}
-          </button>
+              onClick={() => setAutoPlay((v) => !v)}
+              className="flex items-center gap-1 px-2 py-0.5 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] text-[#E0E6EB] text-[10px] font-mono"
+            >
+              {autoPlay ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <span>{autoPlay ? 'AUTO' : 'HOLD'}</span>
+            </button>
+            <button
+              onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+              disabled={stepIdx === 0}
+              className="p-1 bg-[#262F38] hover:bg-[#2E3843] border border-[#394550] disabled:opacity-40 text-[#E0E6EB]"
+            >
+              <ChevronLeft className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() =>
+                stepIdx < TOUR_STEPS.length - 1 ? setStepIdx((i) => i + 1) : setTourActive(false)
+              }
+              className="flex items-center gap-1 px-2 py-0.5 bg-[#1D2D3D] hover:bg-[#253A4F] border border-[#3E7FB8] text-[#E0E6EB] text-[10px] font-semibold"
+            >
+              <span>{stepIdx < TOUR_STEPS.length - 1 ? 'Next' : 'Finish'}</span>
+              {stepIdx < TOUR_STEPS.length - 1 && <ChevronRight className="w-3 h-3" />}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -3,18 +3,12 @@ import { useSimulationStore } from '../../store/simulationStore';
 import { STATION_COORDS } from '../../types/simulation';
 import { STATE_LABELS_AZ } from '../../utils/i18nAz';
 
-/**
- * Interactive Live SCADA P&ID + FSM Schematic
- * Shows real-time pipe flow, tank levels, active equipment, moving metal parts,
- * and allows clicking any chamber to focus the 3D camera.
- */
 export const PidDiagramPanel: React.FC = () => {
   const snapshot = useSimulationStore((s) => s.snapshot);
   const setCameraPreset = useSimulationStore((s) => s.setCameraPreset);
 
   const { actuators, metrics, parts, state, faults, config } = snapshot;
 
-  // Map 3D conveyor X [-10.4 .. +10.4] -> SVG X [80 .. 920]
   const mapX = (worldX: number) =>
     80 +
     ((worldX - STATION_COORDS.CONVEYOR_START_X) /
@@ -25,26 +19,27 @@ export const PidDiagramPanel: React.FC = () => {
   const waterFrac = Math.max(0.05, Math.min(1, metrics.waterLevel / 100));
 
   return (
-    <div className="h-full flex flex-col px-4 py-1.5 overflow-hidden">
-      <div className="flex items-center justify-between text-[11px] mb-1 shrink-0">
+    <div className="h-full flex flex-col px-3 py-2 overflow-hidden bg-[#171C22]">
+      <div className="flex items-center justify-between text-[11px] mb-1.5 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-cyan-300">
-            Canlı P&ID Boru / Avtomatika Sxemi
+          <span className="font-semibold text-[#E0E6EB] uppercase tracking-wider text-[10px]">
+            P&ID Process Flow & Equipment Tags
           </span>
-          <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-slate-200">
+          <span className="px-2 py-0.5 bg-[#262F38] border border-[#394550] font-mono text-[10px] text-[#E0E6EB]">
             FSM: {STATE_LABELS_AZ[state]}
           </span>
-          <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-cyan-300">
-            Rejim: {config.operationMode === 'PARALLEL' ? 'PARALEL (3x)' : 'ARDICIL (1x)'}
+          <span className="px-2 py-0.5 bg-[#262F38] border border-[#394550] font-mono text-[10px] text-[#9AA7B2]">
+            MODE: {config.operationMode}
           </span>
         </div>
-        <span className="text-[10px] text-slate-400">
-          3D kameranı yaxınlaşdırmaq üçün sxemdə istənilən məntəqəyə klikləyin
+        <span className="text-[10px] font-mono text-[#9AA7B2]">
+          POWER: {metrics.energy.currentPowerKw.toFixed(2)} kW | WATER:{' '}
+          {metrics.energy.totalWaterLiters.toFixed(1)} L | Click station to focus camera
         </span>
       </div>
 
-      <div className="flex-1 min-h-0 bg-[#0a0f17] border border-slate-800 rounded-md p-1 flex items-center justify-center overflow-hidden">
-        <svg viewBox="0 0 1000 155" className="w-full h-full max-h-[145px]" preserveAspectRatio="xMidYMid meet">
+      <div className="flex-1 min-h-0 bg-[#1C232A] border border-[#394550] p-1 flex items-center justify-center overflow-hidden">
+        <svg viewBox="0 0 1000 155" className="w-full h-full max-h-[168px]" preserveAspectRatio="xMidYMid meet">
           <defs>
             <style>{`
               @keyframes flowDash {
@@ -52,22 +47,25 @@ export const PidDiagramPanel: React.FC = () => {
               }
               .pipe-flow {
                 stroke-dasharray: 6 6;
-                animation: flowDash 0.65s linear infinite;
+                animation: flowDash 0.8s linear infinite;
               }
             `}</style>
           </defs>
 
-          {/* Main Conveyor Belt Rail */}
-          <line x1="65" y1="112" x2="935" y2="112" stroke="#334155" strokeWidth="8" strokeLinecap="round" />
+          {/* Main Conveyor Belt Rail M-001 */}
+          <line x1="65" y1="112" x2="935" y2="112" stroke="#394550" strokeWidth="8" />
           <line
             x1="65"
             y1="112"
             x2="935"
             y2="112"
-            stroke={actuators.conveyorMotor ? '#10b981' : '#475569'}
-            strokeWidth="3"
+            stroke={actuators.conveyorMotor ? '#389E68' : '#4B5A68'}
+            strokeWidth="2.5"
             className={actuators.conveyorMotor ? 'pipe-flow' : ''}
           />
+          <text x="68" y="132" fill="#9AA7B2" fontSize="9" fontFamily="monospace">
+            M-001 CONVEYOR ({actuators.conveyorMotor ? `${config.conveyorSpeed.toFixed(1)} m/s` : '0.0 m/s'})
+          </text>
 
           {/* Robot Loader RB-01 */}
           <g onClick={() => setCameraPreset('side')} className="cursor-pointer">
@@ -76,231 +74,223 @@ export const PidDiagramPanel: React.FC = () => {
               y="42"
               width="78"
               height="48"
-              rx="6"
-              fill="#111827"
-              stroke={metrics.robotPhase !== 'IDLE' ? '#f97316' : '#334155'}
-              strokeWidth="2"
+              fill="#262F38"
+              stroke={metrics.robotPhase !== 'IDLE' ? '#C98E2C' : '#394550'}
+              strokeWidth="1.5"
             />
-            <text x="115" y="62" textAnchor="middle" fill="#fdba74" fontSize="10" fontWeight="bold">
-              ROBOT RB-01
+            <text x="115" y="61" textAnchor="middle" fill="#E0E6EB" fontSize="10" fontFamily="monospace" fontWeight="bold">
+              RB-01
             </text>
-            <text x="115" y="78" textAnchor="middle" fill="#94a3b8" fontSize="9">
-              {metrics.robotPhase !== 'IDLE' ? 'YÜKLƏYİR' : 'GÖZLƏYİR'}
+            <text x="115" y="77" textAnchor="middle" fill="#9AA7B2" fontSize="9" fontFamily="monospace">
+              {metrics.robotPhase !== 'IDLE' ? 'ACTIVE' : 'IDLE'}
             </text>
-            <line x1="115" y1="90" x2="115" y2="108" stroke="#64748b" strokeWidth="2" strokeDasharray="3 3" />
+            <line x1="115" y1="90" x2="115" y2="108" stroke="#4B5A68" strokeWidth="1.5" strokeDasharray="3 3" />
           </g>
 
-          {/* Tank TK-101 + Wash Pipe */}
+          {/* Tank TK-101 + Pump P-101 */}
           <g>
-            <rect x="188" y="34" width="44" height="56" rx="4" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
+            <rect x="188" y="34" width="44" height="56" fill="#171C22" stroke="#394550" strokeWidth="1.5" />
             <rect
-              x="191"
-              y={88 - waterFrac * 48}
-              width="38"
-              height={waterFrac * 48}
-              rx="2"
-              fill={metrics.waterLevel < 20 ? '#ef4444' : '#0284c7'}
+              x="190"
+              y={88 - waterFrac * 50}
+              width="40"
+              height={waterFrac * 50}
+              fill={metrics.waterLevel < 20 ? '#C94444' : '#3E7FB8'}
               opacity="0.85"
             />
-            <text x="210" y="27" textAnchor="middle" fill="#7dd3fc" fontSize="9" fontWeight="bold">
-              TK-101 ({metrics.waterLevel.toFixed(0)}%)
+            <text x="210" y="27" textAnchor="middle" fill="#9AA7B2" fontSize="9" fontFamily="monospace">
+              TK-101 {metrics.waterLevel.toFixed(0)}%
             </text>
-            {/* Pump P-101 circle + pipe to Washing Chamber */}
             <path
               d="M 232 62 L 260 62 L 260 40 L 325 40 L 325 52"
               fill="none"
-              stroke={actuators.washingPump ? '#38bdf8' : '#334155'}
-              strokeWidth="3"
+              stroke={actuators.washingPump ? '#3E7FB8' : '#394550'}
+              strokeWidth="2.5"
               className={actuators.washingPump ? 'pipe-flow' : ''}
             />
             <circle
               cx="260"
               cy="62"
               r="11"
-              fill="#0f172a"
-              stroke={faults.washingPumpFailure ? '#ef4444' : actuators.washingPump ? '#10b981' : '#64748b'}
-              strokeWidth="2"
+              fill="#262F38"
+              stroke={faults.washingPumpFailure ? '#C94444' : actuators.washingPump ? '#389E68' : '#4B5A68'}
+              strokeWidth="1.8"
             />
-            <text x="260" y="65" textAnchor="middle" fill="#e2e8f0" fontSize="8" fontWeight="bold">
-              P1
+            <text x="260" y="65" textAnchor="middle" fill="#E0E6EB" fontSize="8" fontFamily="monospace">
+              P101
             </text>
           </g>
 
-          {/* STATION 1: WASHING CHAMBER */}
+          {/* STATION 1: YUMA / WASHING */}
           <g onClick={() => setCameraPreset('washing')} className="cursor-pointer">
             <rect
               x="280"
               y="52"
               width="120"
               height="68"
-              rx="7"
-              fill={actuators.washingPump ? '#082f49' : '#111827'}
+              fill={actuators.washingPump ? '#1D2D3D' : '#262F38'}
               stroke={
                 faults.washingPumpFailure || faults.lowWaterLevel
-                  ? '#ef4444'
+                  ? '#C94444'
                   : actuators.washingPump
-                    ? '#38bdf8'
-                    : '#334155'
+                    ? '#3E7FB8'
+                    : '#394550'
               }
-              strokeWidth="2.2"
+              strokeWidth="1.8"
             />
-            <text x="340" y="70" textAnchor="middle" fill="#38bdf8" fontSize="11" fontWeight="bold">
-              1. YUMA
+            <text x="340" y="70" textAnchor="middle" fill="#E0E6EB" fontSize="10" fontWeight="bold">
+              1. YUMA / WASH
             </text>
-            <text x="340" y="86" textAnchor="middle" fill="#e2e8f0" fontSize="10" fontFamily="monospace">
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.washTemp.toFixed(1)}°C`} •{' '}
-              {actuators.washingPump ? `${metrics.pumpPressureBar.toFixed(1)}bar` : 'OFF'}
+            <text x="340" y="86" textAnchor="middle" fill="#9AA7B2" fontSize="9.5" fontFamily="monospace">
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.washTemp.toFixed(1)} °C`} |{' '}
+              {actuators.washingPump ? `${metrics.pumpPressureBar.toFixed(1)} bar` : 'OFF'}
             </text>
           </g>
 
-          {/* Clean Water Valve SV-201 + Pipe to Rinsing Chamber */}
+          {/* Clean Water Valve SV-201 */}
           <g>
             <path
               d="M 432 24 L 505 24 L 505 52"
               fill="none"
-              stroke={actuators.rinsingValve ? '#22d3ee' : '#334155'}
-              strokeWidth="3"
+              stroke={actuators.rinsingValve ? '#559CD6' : '#394550'}
+              strokeWidth="2.5"
               className={actuators.rinsingValve ? 'pipe-flow' : ''}
             />
             <rect
-              x="442"
+              x="440"
               y="14"
-              width="40"
+              width="44"
               height="20"
-              rx="4"
-              fill="#0f172a"
-              stroke={faults.rinsingValveFailure ? '#ef4444' : actuators.rinsingValve ? '#22d3ee' : '#64748b'}
-              strokeWidth="1.8"
+              fill="#262F38"
+              stroke={faults.rinsingValveFailure ? '#C94444' : actuators.rinsingValve ? '#389E68' : '#4B5A68'}
+              strokeWidth="1.5"
             />
-            <text x="462" y="27" textAnchor="middle" fill="#a5f3fc" fontSize="8.5" fontWeight="bold">
+            <text x="462" y="27" textAnchor="middle" fill="#E0E6EB" fontSize="8.5" fontFamily="monospace">
               SV-201
             </text>
           </g>
 
-          {/* STATION 2: RINSING CHAMBER */}
+          {/* STATION 2: DURULAMA / RINSING */}
           <g onClick={() => setCameraPreset('rinsing')} className="cursor-pointer">
             <rect
               x="445"
               y="52"
               width="120"
               height="68"
-              rx="7"
-              fill={actuators.rinsingValve ? '#083344' : '#111827'}
+              fill={actuators.rinsingValve ? '#1D2D3D' : '#262F38'}
               stroke={
                 faults.rinsingValveFailure || faults.lowWaterLevel
-                  ? '#ef4444'
+                  ? '#C94444'
                   : actuators.rinsingValve
-                    ? '#22d3ee'
-                    : '#334155'
+                    ? '#559CD6'
+                    : '#394550'
               }
-              strokeWidth="2.2"
+              strokeWidth="1.8"
             />
-            <text x="505" y="70" textAnchor="middle" fill="#22d3ee" fontSize="11" fontWeight="bold">
-              2. YAXALAMA
+            <text x="505" y="70" textAnchor="middle" fill="#E0E6EB" fontSize="10" fontWeight="bold">
+              2. DURULAMA / RINSE
             </text>
-            <text x="505" y="86" textAnchor="middle" fill="#e2e8f0" fontSize="10" fontFamily="monospace">
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.rinseTemp.toFixed(1)}°C`} •{' '}
-              {actuators.rinsingValve ? `${metrics.rinseFlowLpm.toFixed(0)}L/d` : 'BAĞLI'}
+            <text x="505" y="86" textAnchor="middle" fill="#9AA7B2" fontSize="9.5" fontFamily="monospace">
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.rinseTemp.toFixed(1)} °C`} |{' '}
+              {actuators.rinsingValve ? `${metrics.rinseFlowLpm.toFixed(0)} L/min` : 'OFF'}
             </text>
           </g>
 
-          {/* Drying Fan FN-301 & Heater HT-301 */}
+          {/* Fan FN-301 & Heater HT-301 */}
           <g>
             <path
               d="M 670 34 L 670 52"
               fill="none"
-              stroke={actuators.dryingFan ? '#fb923c' : '#334155'}
-              strokeWidth="4"
+              stroke={actuators.dryingFan ? '#C98E2C' : '#394550'}
+              strokeWidth="3"
               className={actuators.dryingFan ? 'pipe-flow' : ''}
             />
             <rect
-              x="622"
+              x="618"
               y="12"
-              width="96"
+              width="104"
               height="22"
-              rx="4"
-              fill="#0f172a"
-              stroke={faults.fanFailure || faults.heaterOverheating ? '#ef4444' : actuators.heatingElement ? '#f97316' : '#64748b'}
-              strokeWidth="1.8"
+              fill="#262F38"
+              stroke={
+                faults.fanFailure || faults.heaterOverheating
+                  ? '#C94444'
+                  : actuators.heatingElement
+                    ? '#C98E2C'
+                    : '#4B5A68'
+              }
+              strokeWidth="1.5"
             />
-            <text x="670" y="26" textAnchor="middle" fill="#fed7aa" fontSize="8.5" fontWeight="bold">
-              FN-301 • HT-301
+            <text x="670" y="26" textAnchor="middle" fill="#E0E6EB" fontSize="8.5" fontFamily="monospace">
+              FN-301 / HT-301
             </text>
           </g>
 
-          {/* STATION 3: DRYING CHAMBER */}
+          {/* STATION 3: QURUTMA / DRYING */}
           <g onClick={() => setCameraPreset('drying')} className="cursor-pointer">
             <rect
               x="610"
               y="52"
               width="120"
               height="68"
-              rx="7"
-              fill={actuators.heatingElement ? '#431407' : '#111827'}
+              fill={actuators.heatingElement ? '#332818' : '#262F38'}
               stroke={
                 faults.fanFailure || faults.heaterOverheating
-                  ? '#ef4444'
+                  ? '#C94444'
                   : actuators.heatingElement
-                    ? '#f97316'
-                    : '#334155'
+                    ? '#C98E2C'
+                    : '#394550'
               }
-              strokeWidth="2.2"
+              strokeWidth="1.8"
             />
-            <text x="670" y="70" textAnchor="middle" fill="#fb923c" fontSize="11" fontWeight="bold">
-              3. QURUTMA
+            <text x="670" y="70" textAnchor="middle" fill="#E0E6EB" fontSize="10" fontWeight="bold">
+              3. QURUTMA / DRY
             </text>
-            <text x="670" y="86" textAnchor="middle" fill="#e2e8f0" fontSize="10" fontFamily="monospace">
-              {faults.tempSensorFailure ? 'XƏTA' : `${metrics.dryTemp.toFixed(1)}°C`} •{' '}
-              {actuators.dryingFan ? 'FAN ON' : 'OFF'}
+            <text x="670" y="86" textAnchor="middle" fill="#9AA7B2" fontSize="9.5" fontFamily="monospace">
+              {faults.tempSensorFailure ? 'FAULT' : `${metrics.dryTemp.toFixed(1)} °C`} |{' '}
+              {actuators.dryingFan ? `${metrics.airflowM3h.toFixed(0)} m³/h` : 'OFF'}
             </text>
           </g>
 
-          {/* QC Laser Scanner Arch QC-401 */}
+          {/* QC Laser Scanner QC-401 */}
           <g onClick={() => setCameraPreset('front')} className="cursor-pointer">
             <rect
               x="768"
               y="44"
-              width="82"
+              width="86"
               height="52"
-              rx="6"
-              fill="#111827"
-              stroke={metrics.qcScannerActive ? '#34d399' : '#334155'}
-              strokeWidth="2"
+              fill="#262F38"
+              stroke={metrics.qcScannerActive ? '#389E68' : '#394550'}
+              strokeWidth="1.5"
             />
-            <text x="809" y="64" textAnchor="middle" fill="#34d399" fontSize="10" fontWeight="bold">
-              QC-401 LAZER
+            <text x="811" y="64" textAnchor="middle" fill="#E0E6EB" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+              QC-401
             </text>
-            <text x="809" y="80" textAnchor="middle" fill="#cbd5e1" fontSize="9">
+            <text x="811" y="80" textAnchor="middle" fill="#9AA7B2" fontSize="9" fontFamily="monospace">
               {metrics.qcScannerActive
-                ? 'SKAN EDİR'
+                ? 'SCANNING'
                 : metrics.lastQcScan
                   ? metrics.lastQcScan.passed
-                    ? 'KEÇDİ ✓'
-                    : 'RƏDD ✕'
-                  : 'HAZIR'}
+                    ? 'PASS'
+                    : 'REJECT'
+                  : 'READY'}
             </text>
             {metrics.qcScannerActive && (
-              <line x1="809" y1="96" x2="809" y2="112" stroke="#34d399" strokeWidth="3" />
+              <line x1="811" y1="96" x2="811" y2="112" stroke="#389E68" strokeWidth="2.5" />
             )}
           </g>
 
-          {/* Live Moving Metal Workpieces on Schematic */}
+          {/* Live Moving Workpieces */}
           {activeParts.map((part) => {
             const px = mapX(part.x);
             return (
               <g key={part.id} transform={`translate(${px}, 112)`}>
-                <circle r="9" fill="#06b6d4" stroke="#f8fafc" strokeWidth="2" />
-                <text y="24" textAnchor="middle" fill="#e2e8f0" fontSize="9" fontFamily="monospace">
+                <rect x="-7" y="-7" width="14" height="14" fill="#3E7FB8" stroke="#E0E6EB" strokeWidth="1.5" />
+                <text y="23" textAnchor="middle" fill="#E0E6EB" fontSize="8.5" fontFamily="monospace">
                   {part.serialNumber}
                 </text>
               </g>
             );
           })}
-
-          {/* Power & Water Live Strip */}
-          <text x="935" y="28" textAnchor="end" fill="#94a3b8" fontSize="10" fontFamily="monospace">
-            Güc: {metrics.energy.currentPowerKw.toFixed(2)} kW | Su: {metrics.energy.totalWaterLiters.toFixed(1)} L
-          </text>
         </svg>
       </div>
     </div>

@@ -3,11 +3,17 @@ import {
   FaultType,
   OperationMode,
   ProcessMetrics,
+  SensorHealthMode,
+  SensorId,
   SystemState,
   WarningLightMode,
 } from '../types/simulation';
 import { isActiveProcessState, isTransportState } from './StateMachine';
-import { MIN_WATER_LEVEL_CRITICAL, OVERHEAT_CRITICAL_TEMP } from './SensorController';
+import {
+  isSensorFaultMode,
+  MIN_WATER_LEVEL_CRITICAL,
+  OVERHEAT_CRITICAL_TEMP,
+} from './SensorController';
 
 export interface ParallelStationFlags {
   hasWashPart: boolean;
@@ -31,21 +37,28 @@ export function createInitialActuators(): ActuatorState {
 
 /**
  * Computes actuator outputs with strict industrial PLC safety interlocks:
- * 1. EMERGENCY_STOP or ERROR immediately disables all process actuators.
+ * 1. EMERGENCY_STOP, ERROR, or E-Stop sensor signal loss immediately disables all process actuators.
  * 2. In SEQUENTIAL mode, washing pump and rinsing valve are mutually exclusive.
- *    In PARALLEL mode, occupied chambers operate concurrently while conveyor is stopped.
  * 3. Conveyor motor cannot operate while washing, rinsing, or heating is active.
- * 4. Heating element can NEVER operate unless drying fan is healthy and active,
- *    temperature sensor is healthy, and chamber temperature is below critical limit.
+ * 4. Heating element can NEVER operate unless drying fan is healthy & active,
+ *    drying temperature sensor is healthy (no SIGNAL_LOSS / STUCK / OUT_OF_RANGE),
+ *    and chamber temperature is below critical limit.
+ * 5. Water actuators require valid water level sensor telemetry.
  */
 export function computeActuators(
   state: SystemState,
   faults: Record<FaultType, boolean>,
   metrics: ProcessMetrics,
   operationMode: OperationMode = 'SEQUENTIAL',
-  parallelFlags?: ParallelStationFlags
+  parallelFlags?: ParallelStationFlags,
+  sensorHealth?: Record<SensorId, SensorHealthMode>
 ): ActuatorState {
-  if (state === 'EMERGENCY_STOP' || faults.emergencyStop) {
+  const eStopSensorFault =
+    sensorHealth &&
+    (sensorHealth.emergencyStop === 'SIGNAL_LOSS' ||
+      sensorHealth.emergencyStop === 'OUT_OF_RANGE');
+
+  if (state === 'EMERGENCY_STOP' || faults.emergencyStop || eStopSensorFault) {
     return {
       washingPump: false,
       rinsingValve: false,
@@ -84,7 +97,15 @@ export function computeActuators(
     };
   }
 
-  const waterSafe = !faults.lowWaterLevel && metrics.waterLevel >= MIN_WATER_LEVEL_CRITICAL;
+  const waterSensorFault = sensorHealth ? isSensorFaultMode(sensorHealth.waterLevel) : false;
+  const washTempFault = sensorHealth ? isSensorFaultMode(sensorHealth.washTemp) : false;
+  const rinseTempFault = sensorHealth ? isSensorFaultMode(sensorHealth.rinseTemp) : false;
+  const dryTempFault = sensorHealth ? isSensorFaultMode(sensorHealth.dryTemp) : false;
+
+  const waterSafe =
+    !faults.lowWaterLevel &&
+    !waterSensorFault &&
+    metrics.waterLevel >= MIN_WATER_LEVEL_CRITICAL;
 
   if (operationMode === 'PARALLEL' && parallelFlags && isActiveProcessState(state)) {
     if (parallelFlags.isIndexing) {
@@ -101,14 +122,17 @@ export function computeActuators(
       };
     }
 
-    const washingPump = parallelFlags.hasWashPart && waterSafe && !faults.washingPumpFailure;
-    const rinsingValve = parallelFlags.hasRinsePart && waterSafe && !faults.rinsingValveFailure;
+    const washingPump =
+      parallelFlags.hasWashPart && waterSafe && !faults.washingPumpFailure && !washTempFault;
+    const rinsingValve =
+      parallelFlags.hasRinsePart && waterSafe && !faults.rinsingValveFailure && !rinseTempFault;
     const dryingFan = parallelFlags.hasDryPart && !faults.fanFailure;
     const heaterSafetyInterlock =
       dryingFan &&
       !faults.fanFailure &&
       !faults.heaterOverheating &&
       !faults.tempSensorFailure &&
+      !dryTempFault &&
       metrics.dryTemp < OVERHEAT_CRITICAL_TEMP;
     const heatingElement = parallelFlags.hasDryPart && heaterSafetyInterlock;
 
@@ -124,11 +148,16 @@ export function computeActuators(
     };
   }
 
-  // Standard SEQUENTIAL PLC mode (strict mutual exclusion across all stations)
-  const washingPump = state === 'WASHING' && waterSafe && !faults.washingPumpFailure;
+  // Standard SEQUENTIAL PLC mode
+  const washingPump =
+    state === 'WASHING' && waterSafe && !faults.washingPumpFailure && !washTempFault;
 
   const rinsingValve =
-    !washingPump && state === 'RINSING' && waterSafe && !faults.rinsingValveFailure;
+    !washingPump &&
+    state === 'RINSING' &&
+    waterSafe &&
+    !faults.rinsingValveFailure &&
+    !rinseTempFault;
 
   const dryingFan = state === 'DRYING' && !faults.fanFailure;
 
@@ -137,6 +166,7 @@ export function computeActuators(
     !faults.fanFailure &&
     !faults.heaterOverheating &&
     !faults.tempSensorFailure &&
+    !dryTempFault &&
     metrics.dryTemp < OVERHEAT_CRITICAL_TEMP;
 
   const heatingElement = state === 'DRYING' && heaterSafetyInterlock;

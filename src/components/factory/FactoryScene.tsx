@@ -20,13 +20,13 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number]; label: string }
 > = {
-  default: { pos: [0, 7.6, 15.2], target: [0, 1.5, -0.3], label: 'Ümumi' },
+  default: { pos: [0, 7.6, 15.2], target: [0, 1.5, -0.3], label: 'Overview' },
   washing: { pos: [-4.5, 3.4, 6.4], target: [-4.5, 1.75, 0], label: 'Yuma' },
-  rinsing: { pos: [0.0, 3.4, 6.4], target: [0.0, 1.75, 0], label: 'Yaxalama' },
+  rinsing: { pos: [0.0, 3.4, 6.4], target: [0.0, 1.75, 0], label: 'Durulama' },
   drying: { pos: [4.5, 3.4, 6.4], target: [4.5, 1.75, 0], label: 'Qurutma' },
-  top: { pos: [0, 18.5, 2.2], target: [0, 1.0, -0.3], label: 'Üstdən' },
-  front: { pos: [0, 3.0, 15.5], target: [0, 1.8, 0], label: 'Öndən' },
-  side: { pos: [-16.2, 4.4, 2.6], target: [0, 1.6, 0], label: 'Yandan' },
+  top: { pos: [0, 18.5, 2.2], target: [0, 1.0, -0.3], label: 'Top' },
+  front: { pos: [0, 3.0, 15.5], target: [0, 1.8, 0], label: 'Front' },
+  side: { pos: [-16.2, 4.4, 2.6], target: [0, 1.6, 0], label: 'Side' },
 };
 
 const CameraRig: React.FC = () => {
@@ -87,15 +87,15 @@ export const FactoryScene: React.FC = () => {
   const toggleSensorBeams = useSimulationStore((s) => s.toggleSensorBeams);
 
   return (
-    <div className="relative w-full h-full bg-[#090d12] overflow-hidden select-none">
+    <div className="relative w-full h-full bg-[#171C22] overflow-hidden select-none">
       <Canvas
         shadows
         dpr={[1, 2]}
         camera={{ position: CAMERA_PRESETS.default.pos, fov: 42, near: 0.1, far: 120 }}
         onPointerMissed={() => setSelectedEquipment(null)}
       >
-        <color attach="background" args={['#0b1017']} />
-        <fog attach="fog" args={['#0b1017', 24, 52]} />
+        <color attach="background" args={['#14191F']} />
+        <fog attach="fog" args={['#14191F', 26, 56]} />
 
         {/* Industrial Studio Lighting */}
         <ambientLight intensity={0.42} color="#cbd5e1" />
@@ -163,11 +163,11 @@ export const FactoryScene: React.FC = () => {
         <CameraRig />
       </Canvas>
 
-      {/* Top-Left Camera Controls Bar */}
-      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 bg-[#0f1620]/90 backdrop-blur-md border border-slate-700/70 rounded-lg px-2 py-1.5 shadow-xl">
-        <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-400 px-1.5">
-          <Camera className="w-3.5 h-3.5" />
-          Kamera
+      {/* Top-Left Industrial Camera Control Strip */}
+      <div className="absolute top-2.5 left-2.5 flex items-center bg-[#222A32] border border-[#394550] divide-x divide-[#394550]">
+        <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#9AA7B2] px-2 py-1 bg-[#1C232A]">
+          <Camera className="w-3 h-3" />
+          CAM
         </span>
         {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((key) => {
           const active = cameraPreset === key;
@@ -175,74 +175,77 @@ export const FactoryScene: React.FC = () => {
             <button
               key={key}
               onClick={() => setCameraPreset(key)}
-              className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+              className={`px-2 py-1 text-[11px] font-medium transition-colors ${
                 active
-                  ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/60'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white border border-transparent'
+                  ? 'bg-[#1D2D3D] text-[#7CB5E8]'
+                  : 'text-[#9AA7B2] hover:bg-[#262F38] hover:text-[#E0E6EB]'
               }`}
             >
               {CAMERA_PRESETS[key].label}
             </button>
           );
         })}
-        <div className="w-px h-4 bg-slate-700 mx-0.5" />
         <button
           onClick={toggleSensorBeams}
-          title="Optik sensor şüalarını göstər / gizlət"
-          className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors border ${
+          title="Toggle photoelectric sensor beams"
+          className={`flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors ${
             showSensorBeams
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-              : 'text-slate-400 hover:text-slate-200 border-transparent hover:bg-slate-800'
+              ? 'bg-[#1C3026] text-[#66C792]'
+              : 'text-[#9AA7B2] hover:bg-[#262F38] hover:text-[#E0E6EB]'
           }`}
         >
           {showSensorBeams ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-          Şüalar
+          <span>Beams</span>
         </button>
       </div>
 
-      {/* Hover Tooltip Pill */}
+      {/* Hover Status Readout */}
       {hoveredEquipment && (
-        <div className="absolute bottom-3 left-3 pointer-events-none bg-[#0f1620]/92 backdrop-blur-md border border-cyan-500/40 text-cyan-100 text-xs px-3 py-1.5 rounded-md shadow-lg">
-          {hoveredEquipment} — <span className="text-slate-400">Ətraflı məlumat üçün klikləyin</span>
+        <div className="absolute bottom-2.5 left-2.5 pointer-events-none bg-[#222A32] border border-[#394550] text-[#E0E6EB] text-[11px] font-mono px-2.5 py-1">
+          {hoveredEquipment} <span className="text-[#9AA7B2]">[Click to inspect]</span>
         </div>
       )}
 
-      {/* Selected Equipment Technical Inspector Card */}
+      {/* Selected Equipment Technical Inspector Panel */}
       {selectedEquipment && (
-        <div className="absolute top-14 right-3 w-72 bg-[#0f1620]/95 backdrop-blur-md border border-cyan-500/45 rounded-lg shadow-2xl p-3 text-xs z-20">
-          <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2 mb-2">
-            <div>
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-cyan-400 font-semibold">
-                <Info className="w-3 h-3" />
+        <div className="absolute top-12 right-2.5 w-72 bg-[#222A32] border border-[#394550] text-xs z-20">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#1C232A] border-b border-[#394550]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#9AA7B2]">
+                <Info className="w-3 h-3 text-[#559CD6]" />
                 {selectedEquipment.category}
               </div>
-              <h4 className="text-sm font-semibold text-white mt-0.5 leading-snug">
+              <h4 className="text-xs font-semibold text-[#E0E6EB] mt-0.5 truncate">
                 {selectedEquipment.name}
               </h4>
             </div>
             <button
               onClick={() => setSelectedEquipment(null)}
-              className="text-slate-400 hover:text-white p-0.5 rounded hover:bg-slate-800"
-              aria-label="Bağla"
+              className="text-[#9AA7B2] hover:text-[#E0E6EB] p-1 hover:bg-[#262F38]"
+              aria-label="Close inspector"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="mb-2 flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded px-2 py-1">
-            <span className="text-slate-400">Cari Status</span>
-            <span className="font-mono font-semibold text-cyan-300">{selectedEquipment.status}</span>
+          <div className="p-2.5 space-y-2">
+            <div className="flex items-center justify-between bg-[#262F38] border border-[#394550] px-2 py-1 text-[11px]">
+              <span className="text-[#9AA7B2]">Status</span>
+              <span className="font-mono font-semibold text-[#E0E6EB]">
+                {selectedEquipment.status}
+              </span>
+            </div>
+            <div className="border border-[#394550] bg-[#171C22] divide-y divide-[#394550]">
+              {Object.entries(selectedEquipment.specs).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-2 px-2 py-1 text-[11px]">
+                  <span className="text-[#9AA7B2]">{k}</span>
+                  <span className="font-mono text-[#E0E6EB] text-right">{v}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-[#9AA7B2] leading-relaxed">
+              {selectedEquipment.description}
+            </p>
           </div>
-          <div className="space-y-1 mb-2">
-            {Object.entries(selectedEquipment.specs).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-2 text-[11px]">
-                <span className="text-slate-400">{k}</span>
-                <span className="font-mono text-slate-100 text-right">{v}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-400 leading-relaxed border-t border-slate-800 pt-2">
-            {selectedEquipment.description}
-          </p>
         </div>
       )}
     </div>

@@ -1,22 +1,37 @@
 import {
   ActuatorState,
   CycleRecord,
+  EquipmentMaintenanceRecord,
   EventLogEntry,
   FaultRecord,
   FaultType,
   LogCategory,
+  MaintenanceEquipmentId,
   MetalPart,
   ProcessConfig,
   ProcessMetrics,
+  ProcessRecipe,
   ProductionStats,
+  RecipeValidationResult,
+  SensorHealthMode,
   SensorId,
   SensorReading,
   SimulationSnapshot,
   StageTimers,
   STATION_COORDS,
   SystemState,
+  TelemetrySample,
 } from '../types/simulation';
 import { approach, clamp, computeProductionStats } from '../utils/calculations';
+import {
+  loadPersistedHistory,
+  loadPersistedMaintenance,
+  loadPersistedRecipes,
+  savePersistedHistory,
+  savePersistedMaintenance,
+  savePersistedRecipes,
+  StorageAdapter,
+} from '../utils/persistence';
 import {
   computeActuators,
   createInitialActuators,
@@ -30,9 +45,25 @@ import {
   FAULT_CATALOG,
 } from './FaultManager';
 import {
+  createInitialMaintenanceRecords,
+  incrementMaintenanceFault,
+  markEquipmentMaintained,
+  stepMaintenanceRecords,
+} from './MaintenanceTracker';
+import {
+  BUILT_IN_RECIPES,
+  validateConfigPatch,
+  validateRecipe,
+} from './RecipeManager';
+import {
+  createInitialSensorHealth,
+  createSensorDiagnosticRuntime,
+  detectSensorDiagnosticTrip,
   evaluateSensors,
+  isSensorFaultMode,
   MIN_WATER_LEVEL_CRITICAL,
   OVERHEAT_CRITICAL_TEMP,
+  SensorDiagnosticRuntime,
 } from './SensorController';
 import { canTransition, isActiveProcessState } from './StateMachine';
 import { createInitialTimers, resetCycleTimers, stepTimers } from './TimerController';
@@ -48,12 +79,15 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   targetPartCount: 3,
   simulationSpeed: 1,
   operationMode: 'SEQUENTIAL',
+  activeRecipeId: BUILT_IN_RECIPES[0].id,
+  activeRecipeName: BUILT_IN_RECIPES[0].name,
 };
 
-// Industrial tariff rates (Azerbaijan industrial baseline)
 const ELECTRICITY_TARIFF_AZN_PER_KWH = 0.11;
 const WATER_TARIFF_AZN_PER_LITER = 0.002;
 const CO2_KG_PER_KWH = 0.42;
+const TREND_SAMPLE_INTERVAL_SEC = 0.5;
+const MAX_TREND_SAMPLES = 600;
 
 function createInitialMetrics(): ProcessMetrics {
   return {
@@ -102,6 +136,10 @@ interface ParallelSlots {
   };
 }
 
+export interface SimulationEngineOptions {
+  storage?: StorageAdapter | null;
+}
+
 export class SimulationEngine {
   private state: SystemState = 'IDLE';
   private previousState: SystemState | null = null;
@@ -117,11 +155,23 @@ export class SimulationEngine {
   private nextSerialNumber = 1;
   private logs: EventLogEntry[] = [];
   private lastError: string | null = null;
+  private currentPeakWashTemp = 24;
+  private currentPeakRinseTemp = 22;
   private currentPeakDryTemp = 24;
   private activeCycleRecordedFailure = false;
   private sensorCrossedFlags = new Set<string>();
   private scannedPartIds = new Set<string>();
   private logCounter = 0;
+
+  // Phase 1–5 modules
+  private storage: StorageAdapter | null;
+  private trends: TelemetrySample[] = [];
+  private lastTrendSampleTime = -1;
+  private recipes: ProcessRecipe[] = [];
+  private sensorRuntime: SensorDiagnosticRuntime;
+  private maintenance: Record<MaintenanceEquipmentId, EquipmentMaintenanceRecord>;
+  private lastActuators: ActuatorState = createInitialActuators();
+  private lastMaintenancePersistTime = 0;
 
   private parallel: ParallelSlots = {
     washPartId: null,
@@ -132,13 +182,34 @@ export class SimulationEngine {
     slotTimers: { washElapsed: 0, rinseElapsed: 0, dryElapsed: 0 },
   };
 
-  constructor(initialConfig?: Partial<ProcessConfig>) {
+  constructor(initialConfig?: Partial<ProcessConfig>, options?: SimulationEngineOptions) {
+    this.storage = options?.storage ?? null;
     this.config = { ...DEFAULT_CONFIG, ...initialConfig };
     this.timers = createInitialTimers(this.config);
     this.metrics = createInitialMetrics();
     this.faults = createInitialFaultFlags();
+    this.sensorRuntime = createSensorDiagnosticRuntime();
+
+    // Load persisted recipes, maintenance, and production history when storage is provided
+    const savedRecipes = loadPersistedRecipes(this.storage);
+    const customRecipes = savedRecipes.filter(
+      (r) => !BUILT_IN_RECIPES.some((b) => b.id === r.id)
+    );
+    this.recipes = [...BUILT_IN_RECIPES, ...customRecipes];
+
+    const savedMaint = loadPersistedMaintenance(this.storage);
+    this.maintenance = createInitialMaintenanceRecords(savedMaint);
+
+    const savedHistory = loadPersistedHistory(this.storage);
+    this.history = savedHistory;
+    if (savedHistory.length > 0) {
+      this.nextSerialNumber = savedHistory.length + 1;
+    }
+
     this.parts = createBatchParts(this.config.targetPartCount, this.nextSerialNumber);
     this.nextSerialNumber += this.config.targetPartCount;
+
+    this.recordTrendSample(true);
     this.addLog('INFO', 'PLC', 'İstehsal xətti işə hazırdır. Başlatmaq üçün BAŞLAT düyməsinə basın.');
   }
 
@@ -180,6 +251,47 @@ export class SimulationEngine {
     };
   }
 
+  private recordTrendSample(force = false): void {
+    if (
+      !force &&
+      this.lastTrendSampleTime >= 0 &&
+      this.timers.totalSimTime - this.lastTrendSampleTime < TREND_SAMPLE_INTERVAL_SEC
+    ) {
+      return;
+    }
+    this.lastTrendSampleTime = this.timers.totalSimTime;
+    const activePart =
+      this.getActivePart() ??
+      this.getPartById(this.parallel.dryPartId) ??
+      this.getPartById(this.parallel.rinsePartId) ??
+      this.getPartById(this.parallel.washPartId);
+
+    const sample: TelemetrySample = {
+      simTime: Number(this.timers.totalSimTime.toFixed(2)),
+      washTemp: Number(this.metrics.washTemp.toFixed(2)),
+      rinseTemp: Number(this.metrics.rinseTemp.toFixed(2)),
+      dryTemp: Number(this.metrics.dryTemp.toFixed(2)),
+      waterLevel: Number(this.metrics.waterLevel.toFixed(2)),
+      pumpPressureBar: Number(this.metrics.pumpPressureBar.toFixed(2)),
+      rinseFlowLpm: Number(this.metrics.rinseFlowLpm.toFixed(2)),
+      airflowM3h: Number(this.metrics.airflowM3h.toFixed(1)),
+      partWetness: activePart ? Number(activePart.wetness.toFixed(1)) : 0,
+    };
+
+    this.trends.push(sample);
+    if (this.trends.length > MAX_TREND_SAMPLES) {
+      this.trends.shift();
+    }
+  }
+
+  private persistHistoryNow(): void {
+    savePersistedHistory(this.storage, this.history);
+  }
+
+  private persistMaintenanceNow(): void {
+    savePersistedMaintenance(this.storage, this.maintenance);
+  }
+
   private transitionTo(next: SystemState): boolean {
     if (!canTransition(this.state, next)) {
       return false;
@@ -193,7 +305,7 @@ export class SimulationEngine {
     this.metrics.robotProgress = 0;
   }
 
-  private triggerFaultState(faultType: FaultType): void {
+  private triggerFaultState(faultType: FaultType, customMessage?: string): void {
     const info = FAULT_CATALOG[faultType];
 
     if (faultType === 'emergencyStop') {
@@ -201,11 +313,17 @@ export class SimulationEngine {
       return;
     }
 
+    incrementMaintenanceFault(this.maintenance, faultType);
+    this.persistMaintenanceNow();
+
     const wasRunning = isActiveProcessState(this.state);
-    this.lastError = `${info.label}: ${info.message}`;
+    const msg = customMessage ?? info.message;
+    this.lastError = `${info.label}: ${msg}`;
 
     if (!this.faultRecords.some((r) => r.type === faultType && r.active)) {
-      this.faultRecords = [createFaultRecord(faultType, this.timers.totalSimTime), ...this.faultRecords];
+      const rec = createFaultRecord(faultType, this.timers.totalSimTime);
+      if (customMessage) rec.message = customMessage;
+      this.faultRecords = [rec, ...this.faultRecords];
     }
 
     const activePart = this.getActivePart() ?? this.getPartById(this.parallel.washPartId);
@@ -217,22 +335,29 @@ export class SimulationEngine {
         {
           cycleNumber: this.history.length + 1,
           partSerial: activePart.serialNumber,
+          recipeName: this.config.activeRecipeName,
           status: 'FAILED',
           washTime: this.timers.washElapsed,
           rinseTime: this.timers.rinseElapsed,
           dryTime: this.timers.dryElapsed,
           totalDuration: this.timers.cycleElapsed,
+          peakWashTemp: this.currentPeakWashTemp,
+          peakRinseTemp: this.currentPeakRinseTemp,
           peakDryTemp: this.currentPeakDryTemp,
+          finalCleanliness: Number(activePart.cleanliness.toFixed(1)),
+          finalWetness: Number(activePart.wetness.toFixed(1)),
           completedAtSimTime: this.timers.totalSimTime,
+          completedAtWallTime: formatWallClock(),
           faultReason: info.label,
           qcPassed: false,
         },
       ];
+      this.persistHistoryNow();
     }
 
     this.state = 'ERROR';
     this.previousState = null;
-    this.addLog('ERROR', info.affectedComponent, `${info.label} — ${info.message}`);
+    this.addLog('ERROR', info.affectedComponent, `${info.label} — ${msg}`);
   }
 
   private ensureQueuedPart(): MetalPart | null {
@@ -265,6 +390,8 @@ export class SimulationEngine {
     nextPart.qcStatus = 'PENDING';
     this.activePartId = nextPart.id;
     this.timers = resetCycleTimers(this.timers, this.config);
+    this.currentPeakWashTemp = this.metrics.washTemp;
+    this.currentPeakRinseTemp = this.metrics.rinseTemp;
     this.currentPeakDryTemp = this.metrics.dryTemp;
     this.activeCycleRecordedFailure = false;
     this.sensorCrossedFlags.clear();
@@ -303,6 +430,8 @@ export class SimulationEngine {
     };
     this.activePartId = first.id;
     this.timers = resetCycleTimers(this.timers, this.config);
+    this.currentPeakWashTemp = this.metrics.washTemp;
+    this.currentPeakRinseTemp = this.metrics.rinseTemp;
     this.currentPeakDryTemp = this.metrics.dryTemp;
     this.activeCycleRecordedFailure = false;
     this.triggerRobotLoadAnimation();
@@ -311,7 +440,7 @@ export class SimulationEngine {
     this.addLog(
       'INFO',
       'PLC (Paralel)',
-      `Paralel axın rejimi başladıldı: ${this.config.targetPartCount} detal eyni anda 3 kamerada emal olunacaq.`
+      `Paralel axın rejimi başladıldı: ${this.config.targetPartCount} detal (${this.config.activeRecipeName}).`
     );
     return true;
   }
@@ -335,6 +464,25 @@ export class SimulationEngine {
 
     if (isActiveProcessState(this.state)) {
       return true;
+    }
+
+    // Check critical sensor diagnostics before starting
+    const h = this.sensorRuntime.healthModes;
+    if (h.emergencyStop === 'SIGNAL_LOSS' || h.emergencyStop === 'OUT_OF_RANGE') {
+      this.triggerEmergencyStop();
+      return false;
+    }
+    if (isSensorFaultMode(h.waterLevel)) {
+      this.triggerFaultState('lowWaterLevel', `S09 Su Səviyyəsi sensoru diaqnostik xəta (${h.waterLevel}).`);
+      return false;
+    }
+    if (isSensorFaultMode(h.washTemp) || isSensorFaultMode(h.rinseTemp) || isSensorFaultMode(h.dryTemp)) {
+      this.triggerFaultState('tempSensorFailure', 'Temperatur sensorunda diaqnostik siqnal xətası aktivdir.');
+      return false;
+    }
+    if (h.partPresence === 'SIGNAL_LOSS' || h.partPresence === 'OUT_OF_RANGE') {
+      this.triggerFaultState('missingComponent', `S01 Detal sensoru siqnal xətası (${h.partPresence}).`);
+      return false;
     }
 
     // Pre-start safety interlock checks
@@ -381,7 +529,7 @@ export class SimulationEngine {
     this.addLog(
       'INFO',
       'PLC',
-      `Avtomatik təmizləmə dövrü başladıldı (${this.config.targetPartCount} detal).`
+      `Avtomatik təmizləmə dövrü başladıldı (${this.config.targetPartCount} detal • Resept: ${this.config.activeRecipeName}).`
     );
     return this.loadNextQueuedPart();
   }
@@ -451,17 +599,24 @@ export class SimulationEngine {
         {
           cycleNumber: this.history.length + 1,
           partSerial: activePart.serialNumber,
+          recipeName: this.config.activeRecipeName,
           status: 'FAILED',
           washTime: this.timers.washElapsed,
           rinseTime: this.timers.rinseElapsed,
           dryTime: this.timers.dryElapsed,
           totalDuration: this.timers.cycleElapsed,
+          peakWashTemp: this.currentPeakWashTemp,
+          peakRinseTemp: this.currentPeakRinseTemp,
           peakDryTemp: this.currentPeakDryTemp,
+          finalCleanliness: Number(activePart.cleanliness.toFixed(1)),
+          finalWetness: Number(activePart.wetness.toFixed(1)),
           completedAtSimTime: this.timers.totalSimTime,
+          completedAtWallTime: formatWallClock(),
           faultReason: 'Təcili Dayanma',
           qcPassed: false,
         },
       ];
+      this.persistHistoryNow();
     }
 
     this.state = 'EMERGENCY_STOP';
@@ -482,8 +637,11 @@ export class SimulationEngine {
   }
 
   public releaseEmergencyStop(): boolean {
-    if (!this.faults.emergencyStop) return false;
+    if (!this.faults.emergencyStop && this.sensorRuntime.healthModes.emergencyStop === 'NORMAL') {
+      return false;
+    }
     this.faults.emergencyStop = false;
+    this.sensorRuntime.healthModes.emergencyStop = 'NORMAL';
     this.faultRecords = this.faultRecords.map((r) =>
       r.type === 'emergencyStop' ? { ...r, active: false, acknowledged: true } : r
     );
@@ -505,6 +663,8 @@ export class SimulationEngine {
     this.state = 'IDLE';
     this.previousState = null;
     this.faults = createInitialFaultFlags();
+    this.sensorRuntime.healthModes = createInitialSensorHealth();
+    this.sensorRuntime.stuckValues = {};
     this.faultRecords = this.faultRecords.map((r) => ({ ...r, active: false, acknowledged: true }));
     this.lastError = null;
     this.activePartId = null;
@@ -534,8 +694,12 @@ export class SimulationEngine {
 
     if (clearHistory) {
       this.history = [];
+      this.persistHistoryNow();
       this.timers = createInitialTimers(this.config);
       this.metrics = createInitialMetrics();
+      this.trends = [];
+      this.lastTrendSampleTime = -1;
+      this.recordTrendSample(true);
       this.nextSerialNumber = 1;
       this.faultRecords = [];
     } else {
@@ -545,8 +709,177 @@ export class SimulationEngine {
     this.parts = createBatchParts(this.config.targetPartCount, this.nextSerialNumber);
     this.nextSerialNumber += this.config.targetPartCount;
     this.scannedPartIds.clear();
-    this.addLog('SUCCESS', 'PLC', 'Sistem sıfırlandı. Bütün xətalar təmizləndi, vəziyyət GÖZLƏMƏDƏ.');
+    this.addLog('SUCCESS', 'PLC', 'Sistem sıfırlandı. Bütün xətalar və sensor diaqnostikası təmizləndi.');
     return true;
+  }
+
+  public clearProductionHistory(): void {
+    this.history = [];
+    this.persistHistoryNow();
+    this.addLog('INFO', 'Tarixçə', 'İstehsal tarixçəsi təmizləndi.');
+  }
+
+  // ==================== SENSOR DIAGNOSTICS (PHASE 3) ====================
+
+  public setSensorHealth(sensorId: SensorId, mode: SensorHealthMode): void {
+    this.sensorRuntime.healthModes[sensorId] = mode;
+    if (mode === 'NORMAL') {
+      delete this.sensorRuntime.stuckValues[sensorId];
+      this.sensorRuntime.delayBuffers[sensorId] = [];
+      this.addLog('INFO', 'Sensor Diaqnostikası', `${sensorId} sensoru NORMAL rejimə qaytarıldı.`);
+      return;
+    }
+
+    if (mode === 'STUCK_SIGNAL') {
+      // Capture current real reading at the moment signal freezes
+      const snap = evaluateSensors(
+        this.parts,
+        this.getActivePart(),
+        this.metrics,
+        this.faults,
+        this.timers.totalSimTime
+      );
+      this.sensorRuntime.stuckValues[sensorId] = snap[sensorId].rawValue;
+    } else {
+      delete this.sensorRuntime.stuckValues[sensorId];
+    }
+
+    this.addLog('WARNING', 'Sensor Diaqnostikası', `${sensorId} sensorunda nasazlıq rejimi: ${mode}.`);
+
+    // Immediately evaluate if safety logic must trip
+    const trip = detectSensorDiagnosticTrip(this.state, this.sensorRuntime.healthModes);
+    if (trip) {
+      if (trip.mappedFault === 'emergencyStop') {
+        this.triggerEmergencyStop();
+      } else {
+        this.triggerFaultState(
+          trip.mappedFault,
+          `Sensor diaqnostik xətası: ${trip.sensorId} (${trip.mode}). Təhlükəsizlik dayandırması aktivdir.`
+        );
+      }
+    }
+  }
+
+  public resetAllSensorHealth(): void {
+    this.sensorRuntime.healthModes = createInitialSensorHealth();
+    this.sensorRuntime.stuckValues = {};
+    this.addLog('INFO', 'Sensor Diaqnostikası', 'Bütün 13 sensor NORMAL diaqnostik vəziyyətə qaytarıldı.');
+  }
+
+  // ==================== RECIPE MANAGEMENT (PHASE 2) ====================
+
+  public saveRecipe(
+    input: Omit<ProcessRecipe, 'id'> & { id?: string }
+  ): { result: RecipeValidationResult; recipe?: ProcessRecipe } {
+    const result = validateRecipe(input);
+    if (!result.valid) {
+      this.addLog('WARNING', 'Resept', `Təhlükəli/yanlış resept rədd edildi: ${result.errors[0]}`);
+      return { result };
+    }
+
+    const trimmedName = input.name.trim();
+    const existingIdx = input.id ? this.recipes.findIndex((r) => r.id === input.id) : -1;
+
+    let saved: ProcessRecipe;
+    if (existingIdx >= 0 && !this.recipes[existingIdx].isBuiltIn) {
+      saved = { ...input, id: this.recipes[existingIdx].id, name: trimmedName, isBuiltIn: false };
+      this.recipes = this.recipes.map((r, i) => (i === existingIdx ? saved : r));
+    } else {
+      saved = {
+        ...input,
+        id: `recipe-custom-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: trimmedName,
+        isBuiltIn: false,
+      };
+      this.recipes = [...this.recipes, saved];
+    }
+
+    savePersistedRecipes(
+      this.storage,
+      this.recipes.filter((r) => !r.isBuiltIn)
+    );
+    this.addLog('SUCCESS', 'Resept', `Resept yadda saxlanıldı: "${saved.name}".`);
+    return { result, recipe: saved };
+  }
+
+  public selectRecipe(recipeId: string): RecipeValidationResult {
+    const found = this.recipes.find((r) => r.id === recipeId);
+    if (!found) {
+      return { valid: false, errors: ['Seçilən resept tapılmadı.'] };
+    }
+    const check = validateRecipe(found);
+    if (!check.valid) {
+      return check;
+    }
+
+    this.config = {
+      ...this.config,
+      washDuration: found.washDuration,
+      washTargetTemp: found.washTargetTemp,
+      rinseDuration: found.rinseDuration,
+      rinseTargetTemp: found.rinseTargetTemp,
+      dryDuration: found.dryDuration,
+      dryTargetTemp: found.dryTargetTemp,
+      conveyorSpeed: found.conveyorSpeed,
+      activeRecipeId: found.id,
+      activeRecipeName: found.name,
+    };
+
+    if (this.state === 'IDLE') {
+      this.timers = resetCycleTimers(this.timers, this.config);
+    }
+
+    this.addLog(
+      'INFO',
+      'Resept',
+      `Aktiv resept seçildi: "${found.name}" (${found.washDuration}s/${found.rinseDuration}s/${found.dryDuration}s).`
+    );
+    return { valid: true, errors: [] };
+  }
+
+  public duplicateRecipe(recipeId: string): ProcessRecipe | null {
+    const source = this.recipes.find((r) => r.id === recipeId);
+    if (!source) return null;
+    const { recipe } = this.saveRecipe({
+      name: `${source.name} (Kopya)`,
+      description: source.description,
+      washDuration: source.washDuration,
+      washTargetTemp: source.washTargetTemp,
+      rinseDuration: source.rinseDuration,
+      rinseTargetTemp: source.rinseTargetTemp,
+      dryDuration: source.dryDuration,
+      dryTargetTemp: source.dryTargetTemp,
+      conveyorSpeed: source.conveyorSpeed,
+    });
+    return recipe ?? null;
+  }
+
+  public deleteRecipe(recipeId: string): boolean {
+    const target = this.recipes.find((r) => r.id === recipeId);
+    if (!target || target.isBuiltIn) return false;
+    this.recipes = this.recipes.filter((r) => r.id !== recipeId);
+    savePersistedRecipes(
+      this.storage,
+      this.recipes.filter((r) => !r.isBuiltIn)
+    );
+    if (this.config.activeRecipeId === recipeId) {
+      this.selectRecipe(BUILT_IN_RECIPES[0].id);
+    }
+    this.addLog('INFO', 'Resept', `Xüsusi resept silindi: "${target.name}".`);
+    return true;
+  }
+
+  // ==================== MAINTENANCE (PHASE 4) ====================
+
+  public recordMaintenance(equipmentId: MaintenanceEquipmentId): void {
+    markEquipmentMaintained(this.maintenance, equipmentId);
+    this.persistMaintenanceNow();
+    const rec = this.maintenance[equipmentId];
+    this.addLog(
+      'SUCCESS',
+      'Texniki Xidmət',
+      `${rec.name} (${rec.code}) üçün texniki baxış qeydə alındı. Xəta sayğacı sıfırlandı.`
+    );
   }
 
   // ==================== FAULT INJECTION ====================
@@ -580,17 +913,13 @@ export class SimulationEngine {
 
     if (blockingNow || (isActiveProcessState(this.state) && immediateGlobalFault)) {
       this.triggerFaultState(faultType);
-    } else if (this.state === 'IDLE' || this.state === 'COMPLETED' || this.state === 'PAUSED') {
-      this.addLog(
-        'WARNING',
-        info.affectedComponent,
-        `Xəta yaradıldı: ${info.label}. Təhlükəli işləmə bloklanacaq.`
-      );
     } else {
+      incrementMaintenanceFault(this.maintenance, faultType);
+      this.persistMaintenanceNow();
       this.addLog(
         'WARNING',
         info.affectedComponent,
-        `Xəta qeydə alındı: ${info.label}. Müvafiq məntəqədə sistem dayanacaq.`
+        `Xəta qeydə alındı: ${info.label}. Müvafiq məntəqədə təhlükəsizlik kilidi işə düşəcək.`
       );
     }
   }
@@ -623,6 +952,16 @@ export class SimulationEngine {
   }
 
   // ==================== CONFIGURATION ====================
+
+  public updateConfigStrict(partial: Partial<ProcessConfig>): RecipeValidationResult {
+    const check = validateConfigPatch(partial, this.config);
+    if (!check.valid) {
+      this.addLog('WARNING', 'Konfiqurasiya', `Yanlış parametr rədd edildi: ${check.errors[0]}`);
+      return check;
+    }
+    this.updateConfig(partial);
+    return check;
+  }
 
   public updateConfig(partial: Partial<ProcessConfig>): void {
     const prevPartCount = this.config.targetPartCount;
@@ -667,7 +1006,21 @@ export class SimulationEngine {
     if (rawDtSeconds <= 0) return;
     const dt = rawDtSeconds * this.config.simulationSpeed;
 
-    // 1. Check blocking faults
+    // 1. Check blocking faults + sensor diagnostic faults
+    if (isActiveProcessState(this.state)) {
+      const diagTrip = detectSensorDiagnosticTrip(this.state, this.sensorRuntime.healthModes);
+      if (diagTrip) {
+        if (diagTrip.mappedFault === 'emergencyStop') {
+          this.triggerEmergencyStop();
+        } else {
+          this.triggerFaultState(
+            diagTrip.mappedFault,
+            `Sensor diaqnostik xətası: ${diagTrip.sensorId} (${diagTrip.mode}).`
+          );
+        }
+      }
+    }
+
     if (isActiveProcessState(this.state)) {
       const blockingFault = detectBlockingFault(this.state, this.faults, this.metrics);
       if (blockingFault) {
@@ -692,10 +1045,11 @@ export class SimulationEngine {
       this.faults,
       this.metrics,
       this.config.operationMode,
-      parallelFlags
+      parallelFlags,
+      this.sensorRuntime.healthModes
     );
 
-    // 3. Advance centralized timers
+    // 3. Advance centralized timers & sequential process
     if (this.config.operationMode === 'PARALLEL' && isActiveProcessState(this.state)) {
       this.timers.totalSimTime += dt;
       this.timers.cycleElapsed += dt;
@@ -706,8 +1060,14 @@ export class SimulationEngine {
       this.handleSequentialStep(actuators, timerRes, dt);
     }
 
-    // 4. Advance physics, energy, water, robot arm & QC laser scanner
+    // 4. Advance physics, energy, maintenance counters, robot arm
     this.stepPhysicsAndEnergy(actuators, dt);
+    stepMaintenanceRecords(this.maintenance, this.lastActuators, actuators, this.faults, dt);
+    this.lastActuators = actuators;
+    if (this.timers.totalSimTime - this.lastMaintenancePersistTime >= 5) {
+      this.lastMaintenancePersistTime = this.timers.totalSimTime;
+      this.persistMaintenanceNow();
+    }
     this.stepRobotArm(dt);
 
     // 5. Parallel mode motion & station step
@@ -715,8 +1075,9 @@ export class SimulationEngine {
       this.stepParallelMode(actuators, dt);
     }
 
-    // 6. QC Laser Scanner detection along output conveyor
+    // 6. QC Laser Scanner & Telemetry trend sample
     this.stepQcScanner();
+    this.recordTrendSample(false);
   }
 
   private stepRobotArm(dt: number): void {
@@ -801,6 +1162,7 @@ export class SimulationEngine {
       activePart.cleanliness = clamp(12 + progress * 73, 0, 85);
       activePart.wetness = clamp(activePart.wetness + dt * 32, 0, 96);
       activePart.temperature = approach(activePart.temperature, this.metrics.washTemp, 3.5, dt);
+      this.currentPeakWashTemp = Math.max(this.currentPeakWashTemp, this.metrics.washTemp);
 
       if (timerRes.washFinished) {
         this.addLog(
@@ -817,6 +1179,7 @@ export class SimulationEngine {
       activePart.cleanliness = clamp(85 + progress * 15, 85, 100);
       activePart.wetness = clamp(activePart.wetness + dt * 15, 85, 98);
       activePart.temperature = approach(activePart.temperature, this.metrics.rinseTemp, 4.0, dt);
+      this.currentPeakRinseTemp = Math.max(this.currentPeakRinseTemp, this.metrics.rinseTemp);
 
       if (timerRes.rinseFinished) {
         this.addLog(
@@ -881,13 +1244,11 @@ export class SimulationEngine {
       this.metrics.rollerAngle = (this.metrics.rollerAngle + movedDist / 0.12) % (Math.PI * 2);
 
       if (allArrived) {
-        // Complete unloaded part if present
         if (unloadPart) {
           this.completePartUnload(unloadPart);
           this.parallel.unloadPartId = null;
         }
 
-        // Check if entire batch is now finished
         if (!washPart && !rinsePart && !dryPart) {
           this.transitionTo('COMPLETED');
           this.activePartId = null;
@@ -899,7 +1260,6 @@ export class SimulationEngine {
           return;
         }
 
-        // Start parallel processing beat
         this.parallel.isIndexing = false;
         this.parallel.slotTimers = { washElapsed: 0, rinseElapsed: 0, dryElapsed: 0 };
         this.timers.washElapsed = 0;
@@ -925,7 +1285,6 @@ export class SimulationEngine {
       return;
     }
 
-    // Parallel processing beat
     let washDone = !washPart;
     let rinseDone = !rinsePart;
     let dryDone = !dryPart;
@@ -941,6 +1300,7 @@ export class SimulationEngine {
       washPart.cleanliness = clamp(12 + p * 73, 0, 85);
       washPart.wetness = clamp(washPart.wetness + dt * 32, 0, 96);
       washPart.temperature = approach(washPart.temperature, this.metrics.washTemp, 3.5, dt);
+      this.currentPeakWashTemp = Math.max(this.currentPeakWashTemp, this.metrics.washTemp);
       if (this.timers.washRemaining <= 0.001) washDone = true;
     }
 
@@ -955,6 +1315,7 @@ export class SimulationEngine {
       rinsePart.cleanliness = clamp(85 + p * 15, 85, 100);
       rinsePart.wetness = clamp(rinsePart.wetness + dt * 15, 85, 98);
       rinsePart.temperature = approach(rinsePart.temperature, this.metrics.rinseTemp, 4.0, dt);
+      this.currentPeakRinseTemp = Math.max(this.currentPeakRinseTemp, this.metrics.rinseTemp);
       if (this.timers.rinseRemaining <= 0.001) rinseDone = true;
     }
 
@@ -976,7 +1337,6 @@ export class SimulationEngine {
     }
 
     if (washDone && rinseDone && dryDone) {
-      // Shift every part forward by 1 station & pull next queued part if batch remains
       const nextUnload = this.parallel.dryPartId;
       const nextDry = this.parallel.rinsePartId;
       const nextRinse = this.parallel.washPartId;
@@ -1052,16 +1412,24 @@ export class SimulationEngine {
       {
         cycleNumber: this.history.length + 1,
         partSerial: part.serialNumber,
+        recipeName: this.config.activeRecipeName,
         status: 'SUCCESS',
         washTime: washT,
         rinseTime: rinseT,
         dryTime: dryT,
         totalDuration: totalT,
-        peakDryTemp: this.currentPeakDryTemp,
+        peakWashTemp: Number(this.currentPeakWashTemp.toFixed(1)),
+        peakRinseTemp: Number(this.currentPeakRinseTemp.toFixed(1)),
+        peakDryTemp: Number(this.currentPeakDryTemp.toFixed(1)),
+        finalCleanliness: Number(part.cleanliness.toFixed(1)),
+        finalWetness: Number(part.wetness.toFixed(1)),
         completedAtSimTime: this.timers.totalSimTime,
+        completedAtWallTime: formatWallClock(),
         qcPassed,
       },
     ];
+    this.persistHistoryNow();
+    this.persistMaintenanceNow();
 
     this.addLog('SUCCESS', 'Çıxış Konveyeri', `Hazır detal ${part.serialNumber} çıxışa boşaldıldı.`);
     this.addLog(
@@ -1072,7 +1440,6 @@ export class SimulationEngine {
   }
 
   private stepPhysicsAndEnergy(actuators: ActuatorState, dt: number): void {
-    // Washing tank temperature & pump pressure
     if (actuators.washingPump) {
       this.metrics.washTemp = approach(this.metrics.washTemp, this.config.washTargetTemp, 4.5, dt);
       this.metrics.pumpPressureBar = approach(this.metrics.pumpPressureBar, 4.8, 6.0, dt);
@@ -1082,7 +1449,6 @@ export class SimulationEngine {
       this.metrics.pumpPressureBar = approach(this.metrics.pumpPressureBar, 0, 8.0, dt);
     }
 
-    // Rinsing water temperature & valve flow
     if (actuators.rinsingValve) {
       this.metrics.rinseTemp = approach(this.metrics.rinseTemp, this.config.rinseTargetTemp, 3.0, dt);
       this.metrics.rinseFlowLpm = approach(this.metrics.rinseFlowLpm, 18.5, 22.0, dt);
@@ -1092,7 +1458,6 @@ export class SimulationEngine {
       this.metrics.rinseFlowLpm = approach(this.metrics.rinseFlowLpm, 0, 28.0, dt);
     }
 
-    // Drying fan & heating element thermodynamics
     if (actuators.dryingFan) {
       this.metrics.fanAngle = (this.metrics.fanAngle + dt * 16.0) % (Math.PI * 2);
       this.metrics.airflowM3h = approach(this.metrics.airflowM3h, 420, 350, dt);
@@ -1108,8 +1473,7 @@ export class SimulationEngine {
       this.metrics.dryTemp = approach(this.metrics.dryTemp, this.metrics.ambientTemp + 2, 2.5, dt);
     }
 
-    // Real-time Electrical Power (kW), Energy (kWh), Water (L), Cost (AZN) & CO2
-    let powerKw = 0.25; // PLC cabinet + sensors + lighting baseline
+    let powerKw = 0.25;
     if (actuators.conveyorMotor) powerKw += 1.5;
     if (actuators.washingPump) powerKw += 2.2;
     if (actuators.rinsingValve) powerKw += 0.4;
@@ -1118,7 +1482,7 @@ export class SimulationEngine {
     if (this.metrics.robotPhase !== 'IDLE') powerKw += 0.85;
 
     const deltaKwh = (powerKw * dt) / 3600;
-    const washWaterLiters = actuators.washingPump ? (6.5 * dt) / 60 : 0; // evaporative + drag-out makeup
+    const washWaterLiters = actuators.washingPump ? (6.5 * dt) / 60 : 0;
     const rinseWaterLiters = actuators.rinsingValve ? (this.metrics.rinseFlowLpm * dt) / 60 : 0;
     const deltaLiters = washWaterLiters + rinseWaterLiters;
 
@@ -1219,14 +1583,17 @@ export class SimulationEngine {
       this.parts,
       activePart,
       this.metrics,
-      this.faults
+      this.faults,
+      this.timers.totalSimTime,
+      this.sensorRuntime
     );
     const actuators: ActuatorState = computeActuators(
       this.state,
       this.faults,
       this.metrics,
       this.config.operationMode,
-      this.getParallelFlags()
+      this.getParallelFlags(),
+      this.sensorRuntime.healthModes
     );
     const idealCycle =
       this.config.washDuration +
@@ -1241,6 +1608,11 @@ export class SimulationEngine {
       idealCycle
     );
 
+    const maintenanceCopy = {} as Record<MaintenanceEquipmentId, EquipmentMaintenanceRecord>;
+    (Object.keys(this.maintenance) as MaintenanceEquipmentId[]).forEach((k) => {
+      maintenanceCopy[k] = { ...this.maintenance[k] };
+    });
+
     return {
       state: this.state,
       previousState: this.previousState,
@@ -1251,8 +1623,12 @@ export class SimulationEngine {
         energy: { ...this.metrics.energy },
         lastQcScan: this.metrics.lastQcScan ? { ...this.metrics.lastQcScan } : null,
       },
+      trends: [...this.trends],
       sensors,
+      sensorHealth: { ...this.sensorRuntime.healthModes },
       actuators,
+      maintenance: maintenanceCopy,
+      recipes: [...this.recipes],
       faults: { ...this.faults },
       faultRecords: [...this.faultRecords],
       parts: this.parts.map((p) => ({ ...p })),

@@ -47,13 +47,16 @@ export const SensorVisual: React.FC = () => {
       specs: {
         'Sensor Kodu': sensor.id,
         'Canlı Göstərici':
-          typeof sensor.value === 'boolean'
-            ? sensor.value
-              ? 'AŞKARLANDI (AKTİV)'
-              : 'BOŞDUR (PASSİV)'
-            : sensor.value === -99.9
-              ? 'XƏTA'
-              : `${sensor.value}${sensor.unit ?? ''}`,
+          sensor.value === null
+            ? 'SİQNAL İTKİSİ'
+            : typeof sensor.value === 'boolean'
+              ? sensor.value
+                ? 'AŞKARLANDI (AKTİV)'
+                : 'BOŞDUR (PASSİV)'
+              : sensor.value === -99.9
+                ? 'XƏTA'
+                : `${sensor.value}${sensor.unit ?? ''}`,
+        Diaqnostika: sensor.diagnosticMessage,
         Koordinat: `(${sensor.position[0].toFixed(1)}, ${sensor.position[1].toFixed(1)}, ${sensor.position[2].toFixed(1)})`,
       },
       description: sensor.description,
