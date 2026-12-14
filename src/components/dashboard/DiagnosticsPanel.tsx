@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { SensorHealthMode, SensorReading } from '../../types/simulation';
 import { formatSimTime } from '../../utils/calculations';
 
@@ -27,6 +28,7 @@ export const DiagnosticsPanel: React.FC = () => {
   const sensors = useSimulationStore((s) => s.snapshot.sensors);
   const setSensorHealth = useSimulationStore((s) => s.setSensorHealth);
   const resetAllSensorHealth = useSimulationStore((s) => s.resetAllSensorHealth);
+  const language = useSimulationStore((s) => s.language);
 
   const list = Object.values(sensors) as SensorReading[];
   const degradedCount = list.filter((s) => s.health !== 'NORMAL').length;
@@ -42,7 +44,7 @@ export const DiagnosticsPanel: React.FC = () => {
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-            Sensorlar / Sensor Diagnostics (13 Channels)
+            {UI_TEXT[language].panels.diagnosticsTitle}
           </span>
           <span
             className={`px-2 py-0.5 font-mono text-[10px] border ${

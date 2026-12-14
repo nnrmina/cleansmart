@@ -69,6 +69,14 @@ import {
 } from './SensorController';
 import { canTransition, isActiveProcessState } from './StateMachine';
 import { createInitialTimers, resetCycleTimers, stepTimers } from './TimerController';
+import { createInitialMetrics, stepProcessPhysics } from './ProcessPhysics';
+import {
+  advanceParallelIndexMotion,
+  computeParallelFlags,
+  createInitialParallelSlots,
+  ParallelSlots,
+  stepParallelStations,
+} from './ParallelFlowController';
 
 export const DEFAULT_CONFIG: ProcessConfig = {
   washDuration: 10,
@@ -85,57 +93,14 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   activeRecipeName: BUILT_IN_RECIPES[0].name,
 };
 
-const ELECTRICITY_TARIFF_AZN_PER_KWH = 0.11;
-const WATER_TARIFF_AZN_PER_LITER = 0.002;
-const CO2_KG_PER_KWH = 0.42;
 const TREND_SAMPLE_INTERVAL_SEC = 0.5;
 const MAX_TREND_SAMPLES = 600;
-
-function createInitialMetrics(): ProcessMetrics {
-  return {
-    waterLevel: 88,
-    washTemp: 24,
-    rinseTemp: 22,
-    dryTemp: 24,
-    ambientTemp: 22,
-    beltOffset: 0,
-    rollerAngle: 0,
-    fanAngle: 0,
-    pumpPressureBar: 0,
-    rinseFlowLpm: 0,
-    airflowM3h: 0,
-    robotPhase: 'IDLE',
-    robotProgress: 0,
-    qcScannerActive: false,
-    lastQcScan: null,
-    energy: {
-      currentPowerKw: 0.25,
-      totalEnergyKwh: 0,
-      totalWaterLiters: 0,
-      estimatedCostAzn: 0,
-      co2Kg: 0,
-    },
-  };
-}
 
 function formatWallClock(): string {
   const now = new Date();
   return [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((v) => String(v).padStart(2, '0'))
     .join(':');
-}
-
-interface ParallelSlots {
-  washPartId: string | null;
-  rinsePartId: string | null;
-  dryPartId: string | null;
-  unloadPartId: string | null;
-  isIndexing: boolean;
-  slotTimers: {
-    washElapsed: number;
-    rinseElapsed: number;
-    dryElapsed: number;
-  };
 }
 
 export interface SimulationEngineOptions {
@@ -177,14 +142,7 @@ export class SimulationEngine {
   private doorsOpen: ChamberDoorsState = { washing: false, rinsing: false, drying: false };
   private forceNextQcReject = false;
 
-  private parallel: ParallelSlots = {
-    washPartId: null,
-    rinsePartId: null,
-    dryPartId: null,
-    unloadPartId: null,
-    isIndexing: false,
-    slotTimers: { washElapsed: 0, rinseElapsed: 0, dryElapsed: 0 },
-  };
+  private parallel: ParallelSlots = createInitialParallelSlots();
 
   constructor(initialConfig?: Partial<ProcessConfig>, options?: SimulationEngineOptions) {
     this.storage = options?.storage ?? null;
@@ -240,19 +198,7 @@ export class SimulationEngine {
   }
 
   private getParallelFlags(): ParallelStationFlags | undefined {
-    if (this.config.operationMode !== 'PARALLEL') return undefined;
-    return {
-      hasWashPart:
-        this.parallel.washPartId !== null &&
-        this.parallel.slotTimers.washElapsed < this.config.washDuration,
-      hasRinsePart:
-        this.parallel.rinsePartId !== null &&
-        this.parallel.slotTimers.rinseElapsed < this.config.rinseDuration,
-      hasDryPart:
-        this.parallel.dryPartId !== null &&
-        this.parallel.slotTimers.dryElapsed < this.config.dryDuration,
-      isIndexing: this.parallel.isIndexing,
-    };
+    return computeParallelFlags(this.parallel, this.config);
   }
 
   private recordTrendSample(force = false): void {
@@ -1287,30 +1233,15 @@ export class SimulationEngine {
 
     if (this.parallel.isIndexing) {
       if (!actuators.conveyorMotor) return;
-      const maxMove = Math.max(0.1, this.config.conveyorSpeed) * dt;
-      let allArrived = true;
-      let movedDist = 0;
-
-      const advancePart = (part: MetalPart | null, targetX: number) => {
-        if (!part) return;
-        const rem = targetX - part.x;
-        if (rem > maxMove) {
-          part.x += maxMove;
-          movedDist = Math.max(movedDist, maxMove);
-          allArrived = false;
-        } else {
-          movedDist = Math.max(movedDist, Math.max(0, rem));
-          part.x = targetX;
-        }
-      };
-
-      advancePart(washPart, STATION_COORDS.WASH_CENTER_X);
-      advancePart(rinsePart, STATION_COORDS.RINSE_CENTER_X);
-      advancePart(dryPart, STATION_COORDS.DRY_CENTER_X);
-      advancePart(unloadPart, STATION_COORDS.UNLOAD_X);
-
-      this.metrics.beltOffset = (this.metrics.beltOffset + movedDist) % 2.0;
-      this.metrics.rollerAngle = (this.metrics.rollerAngle + movedDist / 0.12) % (Math.PI * 2);
+      const allArrived = advanceParallelIndexMotion(
+        washPart,
+        rinsePart,
+        dryPart,
+        unloadPart,
+        this.config.conveyorSpeed,
+        this.metrics,
+        dt
+      );
 
       if (allArrived) {
         if (unloadPart) {
@@ -1354,58 +1285,26 @@ export class SimulationEngine {
       return;
     }
 
-    let washDone = !washPart;
-    let rinseDone = !rinsePart;
-    let dryDone = !dryPart;
+    const stepRes = stepParallelStations(
+      this.parallel,
+      washPart,
+      rinsePart,
+      dryPart,
+      this.config,
+      this.timers,
+      this.metrics,
+      {
+        wash: this.currentPeakWashTemp,
+        rinse: this.currentPeakRinseTemp,
+        dry: this.currentPeakDryTemp,
+      },
+      dt
+    );
+    this.currentPeakWashTemp = stepRes.peakWashTemp;
+    this.currentPeakRinseTemp = stepRes.peakRinseTemp;
+    this.currentPeakDryTemp = stepRes.peakDryTemp;
 
-    if (washPart) {
-      this.parallel.slotTimers.washElapsed = Math.min(
-        this.config.washDuration,
-        this.parallel.slotTimers.washElapsed + dt
-      );
-      this.timers.washElapsed = this.parallel.slotTimers.washElapsed;
-      this.timers.washRemaining = Math.max(0, this.config.washDuration - this.timers.washElapsed);
-      const p = this.config.washDuration > 0 ? this.timers.washElapsed / this.config.washDuration : 1;
-      washPart.cleanliness = clamp(12 + p * 73, 0, 85);
-      washPart.wetness = clamp(washPart.wetness + dt * 32, 0, 96);
-      washPart.temperature = approach(washPart.temperature, this.metrics.washTemp, 3.5, dt);
-      this.currentPeakWashTemp = Math.max(this.currentPeakWashTemp, this.metrics.washTemp);
-      if (this.timers.washRemaining <= 0.001) washDone = true;
-    }
-
-    if (rinsePart) {
-      this.parallel.slotTimers.rinseElapsed = Math.min(
-        this.config.rinseDuration,
-        this.parallel.slotTimers.rinseElapsed + dt
-      );
-      this.timers.rinseElapsed = this.parallel.slotTimers.rinseElapsed;
-      this.timers.rinseRemaining = Math.max(0, this.config.rinseDuration - this.timers.rinseElapsed);
-      const p = this.config.rinseDuration > 0 ? this.timers.rinseElapsed / this.config.rinseDuration : 1;
-      rinsePart.cleanliness = clamp(85 + p * 15, 85, 100);
-      rinsePart.wetness = clamp(rinsePart.wetness + dt * 15, 85, 98);
-      rinsePart.temperature = approach(rinsePart.temperature, this.metrics.rinseTemp, 4.0, dt);
-      this.currentPeakRinseTemp = Math.max(this.currentPeakRinseTemp, this.metrics.rinseTemp);
-      if (this.timers.rinseRemaining <= 0.001) rinseDone = true;
-    }
-
-    if (dryPart) {
-      this.parallel.slotTimers.dryElapsed = Math.min(
-        this.config.dryDuration,
-        this.parallel.slotTimers.dryElapsed + dt
-      );
-      this.timers.dryElapsed = this.parallel.slotTimers.dryElapsed;
-      this.timers.dryRemaining = Math.max(0, this.config.dryDuration - this.timers.dryElapsed);
-      const p = this.config.dryDuration > 0 ? this.timers.dryElapsed / this.config.dryDuration : 1;
-      dryPart.wetness = clamp((1 - p) * 98, 0, 98);
-      dryPart.temperature = approach(dryPart.temperature, this.metrics.dryTemp, 5.0, dt);
-      this.currentPeakDryTemp = Math.max(this.currentPeakDryTemp, this.metrics.dryTemp);
-      if (this.timers.dryRemaining <= 0.001) {
-        dryPart.wetness = 0;
-        dryDone = true;
-      }
-    }
-
-    if (washDone && rinseDone && dryDone) {
+    if (stepRes.allDone) {
       const nextUnload = this.parallel.dryPartId;
       const nextDry = this.parallel.rinsePartId;
       const nextRinse = this.parallel.washPartId;
@@ -1520,59 +1419,7 @@ export class SimulationEngine {
   }
 
   private stepPhysicsAndEnergy(actuators: ActuatorState, dt: number): void {
-    if (actuators.washingPump) {
-      this.metrics.washTemp = approach(this.metrics.washTemp, this.config.washTargetTemp, 4.5, dt);
-      this.metrics.pumpPressureBar = approach(this.metrics.pumpPressureBar, 4.8, 6.0, dt);
-      this.metrics.waterLevel = clamp(this.metrics.waterLevel - 0.12 * dt, 0, 100);
-    } else {
-      this.metrics.washTemp = approach(this.metrics.washTemp, 26, 0.8, dt);
-      this.metrics.pumpPressureBar = approach(this.metrics.pumpPressureBar, 0, 8.0, dt);
-    }
-
-    if (actuators.rinsingValve) {
-      this.metrics.rinseTemp = approach(this.metrics.rinseTemp, this.config.rinseTargetTemp, 3.0, dt);
-      this.metrics.rinseFlowLpm = approach(this.metrics.rinseFlowLpm, 18.5, 22.0, dt);
-      this.metrics.waterLevel = clamp(this.metrics.waterLevel - 0.18 * dt, 0, 100);
-    } else {
-      this.metrics.rinseTemp = approach(this.metrics.rinseTemp, 22.5, 0.6, dt);
-      this.metrics.rinseFlowLpm = approach(this.metrics.rinseFlowLpm, 0, 28.0, dt);
-    }
-
-    if (actuators.dryingFan) {
-      this.metrics.fanAngle = (this.metrics.fanAngle + dt * 16.0) % (Math.PI * 2);
-      this.metrics.airflowM3h = approach(this.metrics.airflowM3h, 420, 350, dt);
-    } else {
-      this.metrics.airflowM3h = approach(this.metrics.airflowM3h, 0, 260, dt);
-    }
-
-    if (this.faults.heaterOverheating) {
-      this.metrics.dryTemp = approach(this.metrics.dryTemp, 98, 12.0, dt);
-    } else if (actuators.heatingElement) {
-      this.metrics.dryTemp = approach(this.metrics.dryTemp, this.config.dryTargetTemp, 9.0, dt);
-    } else {
-      this.metrics.dryTemp = approach(this.metrics.dryTemp, this.metrics.ambientTemp + 2, 2.5, dt);
-    }
-
-    let powerKw = 0.25;
-    if (actuators.conveyorMotor) powerKw += 1.5;
-    if (actuators.washingPump) powerKw += 2.2;
-    if (actuators.rinsingValve) powerKw += 0.4;
-    if (actuators.dryingFan) powerKw += 1.1;
-    if (actuators.heatingElement) powerKw += 6.0;
-    if (this.metrics.robotPhase !== 'IDLE') powerKw += 0.85;
-
-    const deltaKwh = (powerKw * dt) / 3600;
-    const washWaterLiters = actuators.washingPump ? (6.5 * dt) / 60 : 0;
-    const rinseWaterLiters = actuators.rinsingValve ? (this.metrics.rinseFlowLpm * dt) / 60 : 0;
-    const deltaLiters = washWaterLiters + rinseWaterLiters;
-
-    this.metrics.energy.currentPowerKw = powerKw;
-    this.metrics.energy.totalEnergyKwh += deltaKwh;
-    this.metrics.energy.totalWaterLiters += deltaLiters;
-    this.metrics.energy.co2Kg = this.metrics.energy.totalEnergyKwh * CO2_KG_PER_KWH;
-    this.metrics.energy.estimatedCostAzn =
-      this.metrics.energy.totalEnergyKwh * ELECTRICITY_TARIFF_AZN_PER_KWH +
-      this.metrics.energy.totalWaterLiters * WATER_TARIFF_AZN_PER_LITER;
+    stepProcessPhysics(this.metrics, actuators, this.config, this.faults, dt);
 
     if (
       this.metrics.waterLevel < MIN_WATER_LEVEL_CRITICAL &&
@@ -1656,6 +1503,10 @@ export class SimulationEngine {
   }
 
   // ==================== SNAPSHOT ACCESS ====================
+
+  public getState(): SystemState {
+    return this.state;
+  }
 
   public getSnapshot(): SimulationSnapshot {
     const activePart = this.getActivePart();

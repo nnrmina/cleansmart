@@ -100,6 +100,11 @@ export const FactoryScene: React.FC = () => {
         dpr={[1, 2]}
         camera={{ position: CAMERA_PRESETS.default.pos, fov: 42, near: 0.1, far: 120 }}
         onPointerMissed={() => setSelectedEquipment(null)}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+          });
+        }}
       >
         <color attach="background" args={['#14191F']} />
         <fog attach="fog" args={['#14191F', 26, 56]} />

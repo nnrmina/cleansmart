@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { runAllValidationTests, ValidationCaseResult } from '../../simulation/validationSuite';
+import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 
 export const ValidationPanel: React.FC = () => {
+  const language = useSimulationStore((s) => s.language);
   const [results, setResults] = useState<ValidationCaseResult[]>([]);
   const [lastRunAt, setLastRunAt] = useState<string>('');
 
@@ -24,7 +27,7 @@ export const ValidationPanel: React.FC = () => {
       <div className="flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-            Engineering Validation & Interlock Test Suite
+            {UI_TEXT[language].panels.validationTitle}
           </span>
           <span
             className={`px-2 py-0.5 font-mono text-[10px] font-bold border ${

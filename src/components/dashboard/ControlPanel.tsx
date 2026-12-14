@@ -35,7 +35,7 @@ export const ControlPanel: React.FC = () => {
   const isError = snapshot.state === 'ERROR';
 
   return (
-    <aside className="w-[238px] shrink-0 bg-[#222A32] border-r border-[#394550] flex flex-col overflow-y-auto text-xs select-none">
+    <aside className="w-[204px] lg:w-[238px] shrink-0 bg-[#222A32] border-r border-[#394550] flex flex-col overflow-y-auto text-xs select-none">
       {/* Section Header */}
       <div className="px-3 py-2 bg-[#1C232A] border-b border-[#394550] flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E0E6EB]">

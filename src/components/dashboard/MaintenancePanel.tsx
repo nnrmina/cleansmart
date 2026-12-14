@@ -2,6 +2,7 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { MAINTENANCE_EQUIPMENT_IDS } from '../../simulation/MaintenanceTracker';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { MaintenanceRecommendation } from '../../types/simulation';
 
 function recLabel(rec: MaintenanceRecommendation): { text: string; style: string } {
@@ -18,12 +19,13 @@ function recLabel(rec: MaintenanceRecommendation): { text: string; style: string
 export const MaintenancePanel: React.FC = () => {
   const maintenance = useSimulationStore((s) => s.snapshot.maintenance);
   const recordMaintenance = useSimulationStore((s) => s.recordMaintenance);
+  const language = useSimulationStore((s) => s.language);
 
   return (
     <div className="h-full flex flex-col gap-1.5 px-3 py-2 overflow-hidden bg-[#171C22] text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-          Equipment Maintenance Tracking (P-101, SV-201, M-001, FN-301, HT-301)
+          {UI_TEXT[language].panels.maintenanceTitle}
         </span>
         <div className="px-2 py-0.5 bg-[#222A32] border border-[#394550] text-[10px] text-[#9AA7B2]">
           <span className="font-mono text-[#E6B55C]">[SIM]</span> Simulated runtime/service schedule

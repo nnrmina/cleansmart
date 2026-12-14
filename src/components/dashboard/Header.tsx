@@ -2,6 +2,8 @@ import React from 'react';
 import {
   AlertTriangle,
   HelpCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Play,
@@ -16,6 +18,8 @@ import { UI_TEXT } from '../../utils/i18n';
 
 interface HeaderProps {
   onOpenGuide: () => void;
+  showLeftPanel: boolean;
+  onToggleLeftPanel: () => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
 }
@@ -35,6 +39,8 @@ function getStatusCellStyle(state: SystemState): string {
 
 export const Header: React.FC<HeaderProps> = ({
   onOpenGuide,
+  showLeftPanel,
+  onToggleLeftPanel,
   showRightPanel,
   onToggleRightPanel,
 }) => {
@@ -57,6 +63,17 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="h-11 shrink-0 bg-[#222A32] border-b border-[#394550] flex items-stretch justify-between text-xs select-none">
       {/* Left: Workstation Identity & Mode */}
       <div className="flex items-stretch divide-x divide-[#394550]">
+        <button
+          onClick={onToggleLeftPanel}
+          title="Toggle Control Panel"
+          className="px-2.5 flex items-center bg-[#1C232A] text-[#9AA7B2] hover:bg-[#262F38] hover:text-[#E0E6EB] transition-colors"
+        >
+          {showLeftPanel ? (
+            <PanelLeftClose className="w-3.5 h-3.5" />
+          ) : (
+            <PanelLeftOpen className="w-3.5 h-3.5" />
+          )}
+        </button>
         <div className="px-3.5 flex items-center gap-2.5 bg-[#1C232A]">
           <span className="w-2 h-2 bg-[#389E68] shrink-0" />
           <span className="font-semibold tracking-tight text-[#E0E6EB] text-[13px]">

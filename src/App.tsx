@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { ControlPanel } from './components/dashboard/ControlPanel';
 import { DiagnosticsPanel } from './components/dashboard/DiagnosticsPanel';
@@ -11,12 +11,18 @@ import { PidDiagramPanel } from './components/dashboard/PidDiagramPanel';
 import { PresentationTour } from './components/dashboard/PresentationTour';
 import { ProductionHistoryPanel } from './components/dashboard/ProductionHistoryPanel';
 import { RecipePanel } from './components/dashboard/RecipePanel';
-import { StatisticsPanel } from './components/dashboard/StatisticsPanel';
 import { TelemetrySidebar } from './components/dashboard/TelemetrySidebar';
 import { TimerPanel } from './components/dashboard/TimerPanel';
-import { TrendsPanel } from './components/dashboard/TrendsPanel';
 import { ValidationPanel } from './components/dashboard/ValidationPanel';
+
+const TrendsPanel = lazy(() =>
+  import('./components/dashboard/TrendsPanel').then((m) => ({ default: m.TrendsPanel }))
+);
+const StatisticsPanel = lazy(() =>
+  import('./components/dashboard/StatisticsPanel').then((m) => ({ default: m.StatisticsPanel }))
+);
 import { FactoryScene } from './components/factory/FactoryScene';
+import { SceneErrorBoundary } from './components/factory/SceneErrorBoundary';
 import { isActiveProcessState } from './simulation/StateMachine';
 import { ActiveTab, useSimulationStore } from './store/simulationStore';
 import { CameraPreset } from './types/simulation';
@@ -72,14 +78,20 @@ export const App: React.FC = () => {
   const setActiveBottomTab = useSimulationStore((s) => s.setActiveBottomTab);
   const start = useSimulationStore((s) => s.start);
   const soundEnabled = useSimulationStore((s) => s.soundEnabled);
-  const snapshot = useSimulationStore((s) => s.snapshot);
+  const activeFaultCount = useSimulationStore(
+    (s) => s.snapshot.faultRecords.filter((f) => f.active).length
+  );
   const language = useSimulationStore((s) => s.language);
   const t = UI_TEXT[language];
-  const activeFaultCount = snapshot.faultRecords.filter((f) => f.active).length;
 
   // Show Operator Information once on first visit; never auto-interrupt after acknowledgement
   const [showGuide, setShowGuide] = useState<boolean>(() => !isOperatorInfoAcknowledged());
-  const [showRightPanel, setShowRightPanel] = useState<boolean>(true);
+  const [showLeftPanel, setShowLeftPanel] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [showRightPanel, setShowRightPanel] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [bottomExpanded, setBottomExpanded] = useState<boolean>(true);
 
   useEffect(() => {
@@ -87,12 +99,20 @@ export const App: React.FC = () => {
   }, [soundEnabled]);
 
   useEffect(() => {
-    soundEngine.update(
-      snapshot.actuators,
-      snapshot.metrics.lastQcScan?.simTime ?? null,
-      snapshot.metrics.lastQcScan?.passed ?? true
-    );
-  }, [snapshot.actuators, snapshot.metrics.lastQcScan]);
+    const syncSound = (snap = useSimulationStore.getState().snapshot) => {
+      soundEngine.update(
+        snap.actuators,
+        snap.metrics.lastQcScan?.simTime ?? null,
+        snap.metrics.lastQcScan?.passed ?? true
+      );
+    };
+    syncSound();
+    return useSimulationStore.subscribe((state, prev) => {
+      if (state.snapshot !== prev.snapshot) {
+        syncSound(state.snapshot);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -164,17 +184,21 @@ export const App: React.FC = () => {
       {/* TOP BAR */}
       <Header
         onOpenGuide={() => setShowGuide(true)}
+        showLeftPanel={showLeftPanel}
+        onToggleLeftPanel={() => setShowLeftPanel((v) => !v)}
         showRightPanel={showRightPanel}
         onToggleRightPanel={() => setShowRightPanel((v) => !v)}
       />
 
       {/* MAIN MIDDLE AREA: LEFT OPERATOR PANEL + CENTER 3D FACTORY + RIGHT TELEMETRY */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <ControlPanel />
+        {showLeftPanel && <ControlPanel />}
 
         {/* CENTER 3D FACTORY VIEWPORT */}
         <main className="flex-1 min-w-0 relative bg-[#171C22]">
-          <FactoryScene />
+          <SceneErrorBoundary>
+            <FactoryScene />
+          </SceneErrorBoundary>
           <PresentationTour />
         </main>
 
@@ -236,17 +260,25 @@ export const App: React.FC = () => {
 
         {bottomExpanded && (
           <div className="flex-1 min-h-0 overflow-hidden">
-            {activeBottomTab === 'timeline' && <TimerPanel />}
-            {activeBottomTab === 'trends' && <TrendsPanel />}
-            {activeBottomTab === 'pid' && <PidDiagramPanel />}
-            {activeBottomTab === 'recipes' && <RecipePanel />}
-            {activeBottomTab === 'diagnostics' && <DiagnosticsPanel />}
-            {activeBottomTab === 'maintenance' && <MaintenancePanel />}
-            {activeBottomTab === 'history' && <ProductionHistoryPanel />}
-            {activeBottomTab === 'analytics' && <StatisticsPanel />}
-            {activeBottomTab === 'faults' && <FaultPanel />}
-            {activeBottomTab === 'logs' && <EventLog />}
-            {activeBottomTab === 'validation' && <ValidationPanel />}
+            <Suspense
+              fallback={
+                <div className="h-full flex items-center justify-center text-xs font-mono text-[#9AA7B2]">
+                  {t.panels.loadingPanel}
+                </div>
+              }
+            >
+              {activeBottomTab === 'timeline' && <TimerPanel />}
+              {activeBottomTab === 'trends' && <TrendsPanel />}
+              {activeBottomTab === 'pid' && <PidDiagramPanel />}
+              {activeBottomTab === 'recipes' && <RecipePanel />}
+              {activeBottomTab === 'diagnostics' && <DiagnosticsPanel />}
+              {activeBottomTab === 'maintenance' && <MaintenancePanel />}
+              {activeBottomTab === 'history' && <ProductionHistoryPanel />}
+              {activeBottomTab === 'analytics' && <StatisticsPanel />}
+              {activeBottomTab === 'faults' && <FaultPanel />}
+              {activeBottomTab === 'logs' && <EventLog />}
+              {activeBottomTab === 'validation' && <ValidationPanel />}
+            </Suspense>
           </div>
         )}
       </section>

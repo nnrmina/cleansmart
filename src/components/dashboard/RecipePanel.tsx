@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Copy, Plus, Save, Trash2 } from 'lucide-react';
 import { isActiveProcessState } from '../../simulation/StateMachine';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { ProcessRecipe } from '../../types/simulation';
 
 export const RecipePanel: React.FC = () => {
@@ -10,6 +11,8 @@ export const RecipePanel: React.FC = () => {
   const selectRecipe = useSimulationStore((s) => s.selectRecipe);
   const duplicateRecipe = useSimulationStore((s) => s.duplicateRecipe);
   const deleteRecipe = useSimulationStore((s) => s.deleteRecipe);
+  const language = useSimulationStore((s) => s.language);
+  const p = UI_TEXT[language].panels;
 
   const isRunning = isActiveProcessState(state);
 
@@ -70,7 +73,7 @@ export const RecipePanel: React.FC = () => {
       <div className="col-span-6 flex flex-col gap-1.5 min-h-0">
         <div className="flex items-center justify-between shrink-0">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-            Process Recipes ({recipes.length}) — Active: {config.activeRecipeName}
+            {p.recipesTitle} ({recipes.length}) — {p.activeLabel}: {config.activeRecipeName}
           </span>
           <button
             onClick={() => {

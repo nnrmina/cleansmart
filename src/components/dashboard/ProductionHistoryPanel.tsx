@@ -1,18 +1,21 @@
 import React from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { exportProductionHistoryCSV } from '../../utils/exportCSV';
 
 export const ProductionHistoryPanel: React.FC = () => {
   const history = useSimulationStore((s) => s.snapshot.stats.history);
   const clearProductionHistory = useSimulationStore((s) => s.clearProductionHistory);
+  const language = useSimulationStore((s) => s.language);
+  const p = UI_TEXT[language].panels;
 
   return (
     <div className="h-full flex flex-col gap-1.5 px-3 py-2 overflow-hidden bg-[#171C22] text-xs">
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-            Production History Log ({history.length} records)
+            {p.historyTitle} ({history.length} {p.recordsLabel})
           </span>
           <span className="px-1.5 py-0.5 bg-[#222A32] border border-[#394550] font-mono text-[9px] text-[#9AA7B2]">
             PERSISTENT: LOCALSTORAGE

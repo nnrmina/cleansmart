@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCheck, RotateCcw, ShieldOff } from 'lucide-react';
 import { FAULT_CATALOG } from '../../simulation/FaultManager';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { FaultType } from '../../types/simulation';
 import { formatSimTime } from '../../utils/calculations';
 import { FAULT_SHORT_HINT_AZ } from '../../utils/i18nAz';
@@ -22,6 +23,7 @@ export const FaultPanel: React.FC = () => {
   const { faults, faultRecords, state } = useSimulationStore((s) => s.snapshot);
   const injectFault = useSimulationStore((s) => s.injectFault);
   const clearFault = useSimulationStore((s) => s.clearFault);
+  const language = useSimulationStore((s) => s.language);
   const acknowledgeFaults = useSimulationStore((s) => s.acknowledgeFaults);
   const releaseEmergencyStop = useSimulationStore((s) => s.releaseEmergencyStop);
   const reset = useSimulationStore((s) => s.reset);
@@ -36,7 +38,7 @@ export const FaultPanel: React.FC = () => {
       <div className="col-span-7 flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#E0E6EB]">
-            Xəta diaqnostikası / Fault Injection Matrix (9 Scenarios)
+            {UI_TEXT[language].panels.faultsTitle}
           </span>
           <div className="flex items-center gap-1">
             <button

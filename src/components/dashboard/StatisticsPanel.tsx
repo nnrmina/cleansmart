@@ -13,11 +13,14 @@ import {
 } from 'recharts';
 import { Download, FileText } from 'lucide-react';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { exportEventLogsCSV, exportStatisticsCSV } from '../../utils/exportCSV';
 import { openEngineeringPdfReport } from '../../utils/exportReport';
 
 export const StatisticsPanel: React.FC = () => {
   const snapshot = useSimulationStore((s) => s.snapshot);
+  const language = useSimulationStore((s) => s.language);
+  const p = UI_TEXT[language].panels;
   const { stats, logs, metrics } = snapshot;
 
   const chartData = stats.history.map((c) => ({
@@ -50,28 +53,28 @@ export const StatisticsPanel: React.FC = () => {
           </div>
 
           <div className="px-2 py-1">
-            <span className="text-[9px] uppercase text-[#9AA7B2] block">Power / Energy</span>
+            <span className="text-[9px] uppercase text-[#9AA7B2] block">{p.powerEnergy}</span>
             <span className="font-mono text-[11px] font-semibold text-[#E0E6EB] tabular-nums">
               {metrics.energy.currentPowerKw.toFixed(2)} kW | {metrics.energy.totalEnergyKwh.toFixed(3)} kWh
             </span>
           </div>
 
           <div className="px-2 py-1">
-            <span className="text-[9px] uppercase text-[#9AA7B2] block">Water Consumed</span>
+            <span className="text-[9px] uppercase text-[#9AA7B2] block">{p.waterConsumed}</span>
             <span className="font-mono text-xs font-semibold text-[#E0E6EB] tabular-nums">
               {metrics.energy.totalWaterLiters.toFixed(2)} L
             </span>
           </div>
 
           <div className="px-2 py-1">
-            <span className="text-[9px] uppercase text-[#9AA7B2] block">Cost / CO2</span>
+            <span className="text-[9px] uppercase text-[#9AA7B2] block">{p.costCo2}</span>
             <span className="font-mono text-[11px] text-[#E0E6EB] tabular-nums">
               {metrics.energy.estimatedCostAzn.toFixed(3)} AZN | {metrics.energy.co2Kg.toFixed(3)} kg
             </span>
           </div>
 
           <div className="px-2 py-1">
-            <span className="text-[9px] uppercase text-[#9AA7B2] block">Processed / QC</span>
+            <span className="text-[9px] uppercase text-[#9AA7B2] block">{p.processedQc}</span>
             <span className="font-mono text-[11px] font-semibold tabular-nums">
               <span className="text-[#E0E6EB]">{stats.processedParts}</span>
               <span className="text-[#6E7D8A]"> | </span>
@@ -85,11 +88,11 @@ export const StatisticsPanel: React.FC = () => {
 
         <div className="flex items-center gap-1 shrink-0">
           <button
-            onClick={() => openEngineeringPdfReport(snapshot)}
+            onClick={() => openEngineeringPdfReport(snapshot, language)}
             className="flex items-center gap-1 px-2.5 py-1.5 bg-[#262F38] hover:bg-[#1C3026] border border-[#394550] hover:border-[#389E68] text-[#E0E6EB] text-[11px] font-semibold transition-colors"
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>PDF Report</span>
+            <span>{p.pdfReport}</span>
           </button>
           <button
             onClick={() => exportStatisticsCSV(stats)}

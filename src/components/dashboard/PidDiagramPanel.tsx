@@ -1,11 +1,13 @@
 import React from 'react';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 import { STATION_COORDS } from '../../types/simulation';
 import { STATE_LABELS_AZ } from '../../utils/i18nAz';
 
 export const PidDiagramPanel: React.FC = () => {
   const snapshot = useSimulationStore((s) => s.snapshot);
   const setCameraPreset = useSimulationStore((s) => s.setCameraPreset);
+  const language = useSimulationStore((s) => s.language);
 
   const { actuators, metrics, parts, state, faults, config } = snapshot;
 
@@ -23,7 +25,7 @@ export const PidDiagramPanel: React.FC = () => {
       <div className="flex items-center justify-between text-[11px] mb-1.5 shrink-0">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-[#E0E6EB] uppercase tracking-wider text-[10px]">
-            P&ID Process Flow & Equipment Tags
+            {UI_TEXT[language].panels.pidTitle}
           </span>
           <span className="px-2 py-0.5 bg-[#262F38] border border-[#394550] font-mono text-[10px] text-[#E0E6EB]">
             FSM: {STATE_LABELS_AZ[state]}

@@ -2,6 +2,7 @@ import React from 'react';
 import { useSimulationStore } from '../../store/simulationStore';
 import { SystemState } from '../../types/simulation';
 import { formatSeconds, formatSimTime } from '../../utils/calculations';
+import { UI_TEXT } from '../../utils/i18n';
 
 interface PipelineStep {
   key: string;
@@ -53,6 +54,8 @@ export const TimerPanel: React.FC = () => {
   const { state, previousState, config, timers, stats, parts, activePartId } = useSimulationStore(
     (s) => s.snapshot
   );
+  const language = useSimulationStore((s) => s.language);
+  const p = UI_TEXT[language].panels;
 
   const effectiveState = state === 'PAUSED' && previousState ? previousState : state;
   const activePart = parts.find((p) => p.id === activePartId) ?? null;
@@ -171,19 +174,19 @@ export const TimerPanel: React.FC = () => {
         {/* Cycle Summary Block */}
         <div className="col-span-3 bg-[#262F38] border border-[#394550] p-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums">
           <div>
-            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">Active Part</span>
+            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">{p.activePart}</span>
             <span className="text-[#7CB5E8] font-semibold">
               {activePart ? activePart.serialNumber : 'NONE'}
             </span>
           </div>
           <div>
-            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">Cycle Elapsed</span>
+            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">{p.cycleElapsed}</span>
             <span className="text-[#E0E6EB] font-semibold">
               {formatSeconds(timers.cycleElapsed)}
             </span>
           </div>
           <div>
-            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">Cycles OK / FLT</span>
+            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">{p.cyclesOkFlt}</span>
             <span>
               <span className="text-[#66C792] font-semibold">{stats.successfulCycles}</span>
               <span className="text-[#6E7D8A]"> / </span>
@@ -191,7 +194,7 @@ export const TimerPanel: React.FC = () => {
             </span>
           </div>
           <div>
-            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">Sim Clock</span>
+            <span className="text-[9px] font-sans uppercase text-[#9AA7B2] block">{p.simClock}</span>
             <span className="text-[#E0E6EB]">{formatSimTime(timers.totalSimTime)}</span>
           </div>
         </div>

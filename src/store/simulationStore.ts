@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { SimulationEngine } from '../simulation/SimulationEngine';
+import { isActiveProcessState } from '../simulation/StateMachine';
 import {
   CameraPreset,
   ChamberKey,
@@ -85,6 +86,9 @@ interface SimulationStore {
 }
 
 const singletonEngine = new SimulationEngine(undefined, { storage: getBrowserStorage() });
+let uiSyncAccumulator = 0;
+const ACTIVE_UI_SYNC_INTERVAL = 0.05; // 20 Hz while active
+const IDLE_UI_SYNC_INTERVAL = 0.5; // 2 Hz while idle/paused/faulted
 
 export const useSimulationStore = create<SimulationStore>((set, get) => ({
   engine: singletonEngine,
@@ -107,10 +111,22 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   })(),
 
   tick: (dtSeconds: number) => {
-    const engine = get().engine;
+    const { engine, snapshot } = get();
     const clampedDt = Math.min(Math.max(dtSeconds, 0), 0.15);
+    const prevState = snapshot.state;
     engine.step(clampedDt);
-    set({ snapshot: engine.getSnapshot() });
+    uiSyncAccumulator += clampedDt;
+
+    const nextState = engine.getState();
+    const stateChanged = nextState !== prevState;
+    const minInterval = isActiveProcessState(nextState)
+      ? ACTIVE_UI_SYNC_INTERVAL
+      : IDLE_UI_SYNC_INTERVAL;
+
+    if (stateChanged || uiSyncAccumulator >= minInterval) {
+      uiSyncAccumulator = 0;
+      set({ snapshot: engine.getSnapshot() });
+    }
   },
 
   start: () => {

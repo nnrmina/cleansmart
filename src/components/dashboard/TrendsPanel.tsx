@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useSimulationStore } from '../../store/simulationStore';
+import { UI_TEXT } from '../../utils/i18n';
 
 const TIME_WINDOWS = [
   { label: '30 s', seconds: 30 },
@@ -21,6 +22,8 @@ const TIME_WINDOWS = [
 export const TrendsPanel: React.FC = () => {
   const trends = useSimulationStore((s) => s.snapshot.trends);
   const currentSimTime = useSimulationStore((s) => s.snapshot.timers.totalSimTime);
+  const language = useSimulationStore((s) => s.language);
+  const p = UI_TEXT[language].panels;
   const [windowSec, setWindowSec] = useState<number>(60);
 
   const visibleData = useMemo(() => {
@@ -38,15 +41,15 @@ export const TrendsPanel: React.FC = () => {
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 text-[11px]">
           <span className="font-semibold uppercase tracking-wider text-[10px] text-[#E0E6EB]">
-            Live Process Trends (Engine Telemetry)
+            {p.trendsTitle}
           </span>
           <span className="font-mono text-[10px] text-[#9AA7B2]">
-            Samples: {visibleData.length}
+            {p.samples}: {visibleData.length}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">Window</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#9AA7B2]">{p.window}</span>
           <div className="flex border border-[#394550] divide-x divide-[#394550]">
             {TIME_WINDOWS.map((w) => (
               <button
@@ -65,10 +68,10 @@ export const TrendsPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-3 gap-2">
+      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-3 gap-2 overflow-y-auto md:overflow-hidden">
         <div className="bg-[#222A32] border border-[#394550] p-2 flex flex-col min-h-0">
           <div className="text-[10px] font-semibold text-[#E0E6EB] mb-1 flex justify-between">
-            <span>Station Temperatures (S10–S12)</span>
+            <span>{p.stationTemps}</span>
             <span className="font-mono text-[#9AA7B2]">Unit: °C</span>
           </div>
           <div className="flex-1 min-h-[115px]">
